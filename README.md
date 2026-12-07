@@ -9,7 +9,7 @@ A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
-| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `meta/llama-3.3-70b-instruct`) |
+| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `nvidia/nemotron-3.5-lightning-30b-a3b`, change with `NVIDIA_MODEL`) |
 | Itinerary building, budget fitting, pricing maths | Real code (`lib/planner.js`) |
 | Disruption impact and minimum-cost repair planning | Real code (`lib/shield.js`) |
 | Flights, hotels, transfers, tours, supplier rules | Sample TBO-style inventory (`lib/data.js`) |
