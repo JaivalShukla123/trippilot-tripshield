@@ -37,6 +37,9 @@ Bookings are kept in the browser (localStorage), so no database is needed for th
 2. My trips: ask "What time is my pickup?", then "Cancel the Burj Khalifa visit" to see the refund rule. Press Keep it.
 3. Trip Shield: set the delay to 3h 40m and press Simulate delay. Three bookings are hit, and the lowest-cost plan is ₹1,020 against a worst case of ₹10,070. Press Approve all fixes and show the timeline and WhatsApp message.
 
+## Checking the AI connection
+Open `/api/health` on the deployed site. It shows whether the key is set and whether the model answered, without ever showing the key.
+
 ## Structure
 - `app/page.js`: the three screens
 - `app/api/*`: chat, book, ask, cancel, shield/plan, shield/approve
