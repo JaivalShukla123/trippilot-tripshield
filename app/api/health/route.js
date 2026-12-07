@@ -1,13 +1,21 @@
 import { chat, MODEL } from "../../../lib/llm.js";
 // Reports whether the AI model is reachable. Never returns the key.
-export async function GET() {
+// ?list=1 lists available chat models; ?model=<id> tests a specific one.
+export async function GET(req) {
+  const url = new URL(req.url);
+  if (url.searchParams.get("list")) {
+    const r = await fetch("https://integrate.api.nvidia.com/v1/models", { headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` } });
+    const d = await r.json();
+    return Response.json((d.data || []).map((m) => m.id).filter((id) => /instruct|chat|llama|qwen|mistral|nemotron|gemma|deepseek|gpt-oss/i.test(id)));
+  }
+  const model = url.searchParams.get("model") || MODEL;
   const hasKey = !!process.env.NVIDIA_API_KEY;
-  if (!hasKey) return Response.json({ hasKey, model: MODEL, ok: false, error: "NVIDIA_API_KEY not set" });
+  if (!hasKey) return Response.json({ hasKey, model, ok: false, error: "NVIDIA_API_KEY not set" });
   const t0 = Date.now();
   try {
-    const out = await chat([{ role: "user", content: "Reply with the single word: ready" }], { maxTokens: 5 });
-    return Response.json({ hasKey, model: MODEL, ok: true, ms: Date.now() - t0, sample: out.slice(0, 20) });
+    const out = await chat([{ role: "user", content: "Reply with the single word: ready" }], { maxTokens: 5, model });
+    return Response.json({ hasKey, model, ok: true, ms: Date.now() - t0, sample: out.slice(0, 20) });
   } catch (e) {
-    return Response.json({ hasKey, model: MODEL, ok: false, ms: Date.now() - t0, error: String(e.message).slice(0, 200) });
+    return Response.json({ hasKey, model, ok: false, ms: Date.now() - t0, error: String(e.message).slice(0, 200) });
   }
 }
