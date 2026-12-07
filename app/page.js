@@ -1,0 +1,182 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+
+const ICON = { flight: "✈️", hotel: "🏨", transfer: "🚐", tour: "🎟️" };
+const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
+const post = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("Request failed"); return r.json(); };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+function Items({ items, showStatus }) {
+  const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
+  return days.map((d) => (
+    <div className="day" key={d}><h4>Day {d + 1} · {items.find((i) => i.day === d).date}</h4>
+      {items.filter((i) => i.day === d).map((i, k) => (
+        <div className="item pop" key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
+          <div className="ico">{ICON[i.type]}</div>
+          <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
+            <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div></div>
+          <div className="c">{inr(i.cost)}</div>
+        </div>))}
+    </div>));
+}
+
+function Plan({ state, setState, onBooked }) {
+  const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const end = useRef(null);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [state.messages, busy]);
+  const send = async (msg) => {
+    if (!msg.trim() || busy) return;
+    const messages = [...state.messages, { role: "user", content: msg }];
+    setState({ ...state, messages }); setText(""); setBusy(true); setErr("");
+    try {
+      const r = await post("/api/chat", { message: msg, prefs: state.prefs, itinerary: state.itinerary, history: state.messages });
+      setState({ ...state, messages: [...messages, { role: "assistant", content: r.reply, action: r.action }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" });
+    } catch { setErr("Couldn't reach the agent. Try again."); setState({ ...state, messages }); }
+    setBusy(false);
+  };
+  const confirm = async () => {
+    setBusy(true);
+    try { const trip = await post("/api/book", { itinerary: state.itinerary, traveller: state.prefs.children ? "Mehta family" : "Mr Mehta" }); onBooked(trip); }
+    catch { setErr("Booking failed. Nothing was charged."); }
+    setBusy(false);
+  };
+  const it = state.itinerary; const last = state.messages[state.messages.length - 1];
+  const starters = ["5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L", "Honeymoon in Dubai, 4 nights from Delhi on 14 Feb, 2 adults, ₹2.5 lakh, love food", "Solo trip from Bengaluru to Dubai, 3 nights in March, ₹1.2L"];
+  return (
+    <div className="grid">
+      <div className="card chat">
+        <h3>💬 Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
+        <div className="msgs">
+          {state.messages.length === 0 && <div className="empty">Tell me where, when, who and your budget. I'll ask for anything missing.
+            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
+          {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
+          {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>Confirm and book {inr(it?.total)}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
+          {busy && <div className="m a">Thinking…</div>}
+          {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
+          <div ref={end} />
+        </div>
+        {it && <div className="chips">{["Make it cheaper", "Skip the safari", "Add Abu Dhabi day trip", "Switch to IndiGo", "Book it"].map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
+        <form className="inrow" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 5 nights in Dubai in Feb, family of 4…" />
+          <button className="btn" disabled={busy}>Send</button></form>
+      </div>
+      <div className="card">
+        <h3>🗺️ Itinerary {it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
+        {!it ? <div className="empty">Your day-by-day plan with live prices will appear here.</div> : <>
+          <Items items={it.items} />
+          <div className="tot"><span>Total for everyone</span><span>{inr(it.total)}</span></div>
+          <div className="row mute" style={{ marginTop: 6, fontSize: 13 }}><span>Budget {inr(it.budget)}</span><span className="sp" /><span style={{ color: it.overBudget ? "var(--bad)" : "var(--ok)", fontWeight: 600 }}>{it.overBudget ? `${inr(it.total - it.budget)} over` : `${inr(it.budget - it.total)} left`}</span></div>
+          <div className="bar"><i style={{ width: Math.min(100, (it.total / it.budget) * 100) + "%", background: it.overBudget ? "var(--bad)" : "var(--blue)" }} /></div>
+        </>}
+      </div>
+    </div>);
+}
+
+function Trips({ trips, setTrips, go }) {
+  const [sel, setSel] = useState(0); const [q, setQ] = useState(""); const [chat, setChat] = useState([]); const [busy, setBusy] = useState(false);
+  const trip = trips[sel];
+  if (!trip) return <div className="card empty">No bookings yet. Plan a trip and book it first.<div style={{ marginTop: 12 }}><button className="btn" onClick={() => go("plan")}>Plan a trip</button></div></div>;
+  const ask = async (question) => {
+    if (!question.trim()) return; setBusy(true); setQ("");
+    const c = [...chat, { role: "user", content: question }]; setChat(c);
+    try { const r = await post("/api/ask", { trip, question }); setChat([...c, { role: "assistant", content: r.answer, action: r.action }]); }
+    catch { setChat([...c, { role: "assistant", content: "Couldn't reach the assistant. Try again." }]); }
+    setBusy(false);
+  };
+  const doCancel = async (action) => {
+    const updated = await post("/api/cancel", { trip, confirmation: action.itemConfirmation });
+    const next = trips.map((t, i) => i === sel ? updated : t); setTrips(next);
+    setChat([...chat, { role: "assistant", content: `Done. Cancelled, and ${inr(action.refund)} goes back to the agency wallet.` }]);
+  };
+  const last = chat[chat.length - 1];
+  return (
+    <div className="grid">
+      <div className="card">
+        <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => setSel(+e.target.value)}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id}</option>)}</select>}</h3>
+        <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
+        <Items items={trip.items} showStatus />
+        <h3 style={{ marginTop: 16 }}>🧾 Activity log</h3>
+        <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString()}</span><br />{l.text}</div>)}</div>
+      </div>
+      <div className="card chat">
+        <h3>🙋 Ask about this booking</h3>
+        <div className="msgs">
+          {chat.length === 0 && <div className="empty">Ask anything about the trip, get vouchers, or change and cancel bookings.
+            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Show my vouchers", "What's the plan for each day?", "Cancel the Burj Khalifa visit"].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
+          {chat.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
+          {last?.action?.type === "cancel" && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
+          {busy && <div className="m a">Checking…</div>}
+        </div>
+        <form className="inrow" onSubmit={(e) => { e.preventDefault(); ask(q); }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your booking…" /><button className="btn" disabled={busy}>Ask</button></form>
+      </div>
+    </div>);
+}
+
+function Shield({ trips, setTrips, go }) {
+  const [sel, setSel] = useState(0); const [delay, setDelay] = useState(220); const [plan, setPlan] = useState(null); const [choices, setChoices] = useState({}); const [result, setResult] = useState(null); const [busy, setBusy] = useState(false);
+  const trip = trips[sel];
+  if (!trip) return <div className="card empty">Trip Shield watches booked trips. Book a trip first.<div style={{ marginTop: 12 }}><button className="btn" onClick={() => go("plan")}>Plan a trip</button></div></div>;
+  const fl = trip.items.find((i) => i.type === "flight");
+  const simulate = async () => { setBusy(true); setResult(null); const p = await post("/api/shield/plan", { trip, delayMins: delay }); setPlan(p); setChoices(Object.fromEntries(p.impacts.map((i) => [i.itemId, i.chosen]))); setBusy(false); };
+  const approve = async () => { setBusy(true); const r = await post("/api/shield/approve", { trip, plan, choices }); setResult(r); setTrips(trips.map((t, i) => i === sel ? r.trip : t)); setBusy(false); };
+  const chosenCost = plan ? plan.impacts.reduce((s, imp) => s + imp.options.find((o) => o.id === choices[imp.itemId]).cost, 0) : 0;
+  return (
+    <div className="grid">
+      <div className="card">
+        <h3>🛡️ Trip Shield · agent console <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => { setSel(+e.target.value); setPlan(null); setResult(null); }}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id}</option>)}</select>}</h3>
+        <div className="flightbar"><div><div className="mute" style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl.title.split(" ").slice(1, 3).join(" ")}</div></div>
+          <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
+          <div style={{ textAlign: "right" }}>Arrives<br /><span className="big">{plan ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : fl.arr || fl.detail.match(/lands (\d\d:\d\d)/)?.[1]}</span></div></div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <span className="mute">Demo control: delay by</span>
+          <select value={delay} onChange={(e) => setDelay(+e.target.value)}>{[60, 120, 220, 300, 420].map((m) => <option key={m} value={m}>{Math.floor(m / 60)}h {m % 60}m</option>)}</select>
+          <button className="btn bad" onClick={simulate} disabled={busy}>Simulate delay</button></div>
+        {plan && <>
+          <p style={{ marginBottom: 0 }}><b>{plan.impacts.length} bookings affected.</b> <span className="mute">Cheapest fix the supplier rules allow is picked for each. {plan.deadline}.</span></p>
+          {plan.impacts.length === 0 && <div className="imp">Nothing breaks with this delay. The traveller just gets a heads-up.</div>}
+          {plan.impacts.map((imp) => (
+            <div className="imp risk pop" key={imp.itemId}>
+              <div className="row"><b>{imp.title}</b><span className="st Missed">{imp.status}</span><span className="sp" /><span className="mute" style={{ fontSize: 13 }}>was {imp.was} → {imp.now}</span></div>
+              {imp.options.map((o) => (
+                <div key={o.id} className={"opt " + (choices[imp.itemId] === o.id ? "on" : "")} onClick={() => !result && setChoices({ ...choices, [imp.itemId]: o.id })}>
+                  <input type="radio" readOnly checked={choices[imp.itemId] === o.id} />
+                  <div>{o.label}{o.id === imp.chosen && <span className="pill" style={{ marginLeft: 6 }}>Lowest cost</span>}<br /><small>{o.channel} · {o.detail}</small></div>
+                  <span className="cost">{o.cost ? inr(o.cost) : "Free"}</span></div>))}
+            </div>))}
+          <div className="tot"><span>Extra cost of this plan</span><span>{inr(chosenCost)} <small className="mute">(worst case {inr(plan.worstCost)})</small></span></div>
+          {!result && <button className="btn ok" style={{ width: "100%", marginTop: 10, padding: 14 }} onClick={approve} disabled={busy}>Approve all fixes</button>}
+        </>}
+      </div>
+      <div className="card">
+        <h3>📡 What happens after approval</h3>
+        {!result ? <div className="empty">{plan ? "Review the plan, change any option, then approve. Nothing is sent before you approve." : "Simulate a delay to see Trip Shield plan the fixes."}</div> : <>
+          <div className="tl">{result.steps.map((s, i) => <div key={i} className="pop"><b>{s.item}</b><br />{s.action} · <span className="mute">{s.channel} · {s.state}{s.cost ? ` · ${inr(s.cost)}` : ""}</span></div>)}
+            <div className="pop"><b>Traveller</b><br />WhatsApp sent</div></div>
+          <div className="wa pop">{result.travellerMsg}</div>
+          <p className="mute">Suppliers that don't confirm within 30 minutes go to the TBO ops desk automatically.</p>
+          <button className="btn ghost" onClick={() => go("trips")}>See the updated trip</button>
+        </>}
+      </div>
+    </div>);
+}
+
+export default function Home() {
+  const [tab, setTab] = useState("plan"); const [ready, setReady] = useState(false);
+  const [state, setStateRaw] = useState({ messages: [], prefs: {}, itinerary: null });
+  const [trips, setTripsRaw] = useState([]);
+  useEffect(() => { setStateRaw(load("tp_state", { messages: [], prefs: {}, itinerary: null })); setTripsRaw(load("tp_trips", [])); setReady(true); }, []);
+  const setState = (s) => { setStateRaw(s); save("tp_state", s); };
+  const setTrips = (t) => { setTripsRaw(t); save("tp_trips", t); };
+  const reset = () => { setState({ messages: [], prefs: {}, itinerary: null }); setTrips([]); setTab("plan"); };
+  return (<>
+    <div className="top"><div className="topin">
+      <div className="brand">✈️ TripPilot <small>with Trip Shield · for TBO agents</small></div>
+      <div className="tabs">{[["plan", "Plan & book"], ["trips", "My trips"], ["shield", "Trip Shield"]].map(([k, l]) => <button key={k} className={"tab " + (tab === k ? "on" : "")} onClick={() => setTab(k)}>{l}{k !== "plan" && trips.length ? ` (${trips.length})` : ""}</button>)}
+        <button className="tab" onClick={reset} title="Clear demo data">↺</button></div>
+    </div></div>
+    <div className="wrap">{!ready ? <div className="empty">Loading…</div> :
+      tab === "plan" ? <Plan state={state} setState={setState} onBooked={(t) => { setTrips([t, ...trips]); setState({ messages: [], prefs: {}, itinerary: null }); setTab("trips"); }} /> :
+      tab === "trips" ? <Trips trips={trips} setTrips={setTrips} go={setTab} /> : <Shield trips={trips} setTrips={setTrips} go={setTab} />}</div>
+  </>);
+}
