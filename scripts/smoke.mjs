@@ -94,7 +94,39 @@ check(hits > 300 && hits < 500, `Random change rate about 1 in 5 (${hits}/2000)`
 const booked = book(up.itinerary);
 check(booked.total === up.newTotal && booked.items.every((i) => i.was === undefined), "Booking uses the accepted re-checked prices");
 
-// 7. Unsupported destination asks instead of silently switching.
+// 7. Modifications in My trips: quote first, change only after confirmation.
+console.log("\n# Modifications");
+const { answerRules } = await import("../lib/trips.js");
+const { applyChange } = await import("../lib/modify.js");
+const t0 = book(s.itinerary);
+const live = (t) => t.items.filter((i) => i.status !== "Cancelled");
+const ask1 = answerRules(t0, "change hotel dates");
+check(ask1.choices?.length === 3 && !ask1.action, "'Change hotel dates' asks how, with choices");
+const q1 = answerRules(t0, "Check out of the hotel a day earlier");
+console.log("  " + q1.answer.replace(/\n/g, "\n  "));
+check(q1.action?.type === "modify" && q1.action.delta < 0 && /Rules:/.test(q1.answer) && /confirm/.test(q1.answer), "Checkout earlier is quoted with a refund and the hotel rule");
+const r1 = applyChange(t0, q1.action.kind, q1.action.params);
+check(r1.trip.total === t0.total + q1.action.delta && live(r1.trip).find((i) => i.type === "hotel").nights === 4 && r1.trip.log.length === 2, "Hotel shortened, total and log updated");
+const q2 = answerRules(t0, "Add a tour on day 3");
+console.log("  " + q2.answer.replace(/\n/g, "\n  "));
+check(q2.action?.kind === "add_tour" && q2.action.params.day === 2 && q2.action.delta > 0, "Tour on day 3 quoted with its price");
+const r2 = applyChange(t0, "add_tour", q2.action.params);
+const dayTours = (t, d) => live(t).filter((i) => i.type === "tour" && i.day === d);
+check(r2.trip.items.length === t0.items.length + 1 && dayTours(r2.trip, 2).some((i) => i.refId === q2.action.params.tourId) && r2.trip.total === t0.total + q2.action.delta, "Tour added on day 3");
+const q3 = answerRules(t0, "Move my flight a day later");
+console.log("  " + q3.answer.replace(/\n/g, "\n  "));
+check(q3.action?.kind === "flight_later" && q3.action.params.leg === "outbound" && /change fee/.test(q3.answer) && /Fare difference/.test(q3.answer), "Outbound move quoted with change fee and fare difference");
+const r3 = applyChange(t0, "flight_later", q3.action.params);
+const arrive = (t) => live(t).find((i) => i.type === "flight").detail.match(/lands (\d\d:\d\d)/)[1];
+const clash = live(r3.trip).filter((i) => i.type === "tour").some((i) => (i.day === 0 && i.time < arrive(r3.trip)) || i.day < 0 || i.day > r3.trip.nights);
+check(r3.trip.startDate > t0.startDate && r3.trip.nights === 4 && !clash && r3.trip.total === t0.total + q3.action.delta, "Outbound moved, trip one night shorter, no tour before landing");
+const q4 = answerRules(t0, "Move my return flight a day later");
+const r4 = applyChange(t0, "flight_later", q4.action.params);
+check(q4.action.delta > 0 && r4.trip.nights === 6 && live(r4.trip).find((i) => i.type === "hotel").nights === 6 && live(r4.trip).filter((i) => i.type === "transfer").pop().day === 6, "Return moved: extra hotel night and later airport transfer");
+const tampered = applyChange(t0, "add_tour", { tourId: "TO-USS", day: 2 });
+check(!!tampered.error, "A tour from another destination is refused");
+
+// 8. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");

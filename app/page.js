@@ -142,14 +142,27 @@ function Trips({ trips, setTrips, go }) {
   const ask = async (question) => {
     if (!question.trim()) return; setBusy(true); setQ("");
     const c = [...chat, { role: "user", content: question }]; setChat(c);
-    try { const r = await post("/api/ask", { trip, question }); setChat([...c, { role: "assistant", content: r.answer, action: r.action }]); }
+    try { const r = await post("/api/ask", { trip, question }); setChat([...c, { role: "assistant", content: r.answer, action: r.action, choices: r.choices }]); }
     catch { setChat([...c, { role: "assistant", content: "Couldn't reach the assistant. Try again." }]); }
     setBusy(false);
   };
   const doCancel = async (action) => {
-    const updated = await post("/api/cancel", { trip, confirmation: action.itemConfirmation });
-    const next = trips.map((t, i) => i === sel ? updated : t); setTrips(next);
-    setChat([...chat, { role: "assistant", content: `Done. Cancelled, and ${inr(action.refund)} goes back to the agency wallet.` }]);
+    setBusy(true);
+    try {
+      const updated = await post("/api/cancel", { trip, confirmation: action.itemConfirmation });
+      setTrips(trips.map((t, i) => i === sel ? updated : t));
+      setChat([...chat, { role: "assistant", content: `Done. Cancelled, and ${inr(action.refund)} goes back to the agency wallet.` }]);
+    } catch { setChat([...chat, { role: "assistant", content: "The cancellation didn't go through, so nothing has changed. Try again in a moment." }]); }
+    setBusy(false);
+  };
+  const doModify = async (action) => {
+    setBusy(true);
+    try {
+      const r = await post("/api/modify", { trip, kind: action.kind, params: action.params });
+      setTrips(trips.map((t, i) => i === sel ? r.trip : t));
+      setChat([...chat, { role: "assistant", content: r.message }]);
+    } catch { setChat([...chat, { role: "assistant", content: "The supplier didn't accept that change just now, so nothing has changed. Ask again and I'll re-quote it." }]); }
+    setBusy(false);
   };
   const last = chat[chat.length - 1];
   return (
@@ -165,9 +178,11 @@ function Trips({ trips, setTrips, go }) {
         <h3>🙋 Ask about this booking</h3>
         <div className="msgs">
           {chat.length === 0 && <div className="empty">Ask anything about the trip, get vouchers, or change and cancel bookings.
-            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Show my vouchers", "What's the plan for each day?", "Cancel the Burj Khalifa visit"].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
+            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
           {chat.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
-          {last?.action?.type === "cancel" && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
+          {last?.action?.type === "modify" && !busy && <div className="row"><button className="btn ok" onClick={() => doModify(last.action)}>{last.action.delta > 0 ? `Yes, change it (+${inr(last.action.delta)})` : "Yes, make the change"}</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left the booking as it is." }])}>Keep as is</button></div>}
+          {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>}
+          {last?.action?.type === "cancel" && !busy && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
           {busy && <div className="m a">Checking…</div>}
         </div>
         <form className="inrow" onSubmit={(e) => { e.preventDefault(); ask(q); }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your booking…" /><button className="btn" disabled={busy}>Ask</button></form>
