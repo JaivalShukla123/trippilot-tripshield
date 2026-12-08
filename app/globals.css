@@ -51,3 +51,12 @@ button{font:inherit;cursor:pointer}input{font:inherit}
 .st.risk{background:var(--bad-l);color:var(--bad)}.st.fixed{background:var(--warn-l);color:var(--warn)}.st.track{background:var(--ok-l);color:var(--ok)}
 .alert{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bad-l);border:1px solid #f3b4b4;border-radius:12px;padding:10px 12px;margin-bottom:10px}
 @media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Polish: typing indicator, form controls, mobile */
+.typing{display:flex;align-items:center;gap:8px}.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--blue);opacity:.35;animation:dot 1.2s infinite ease-in-out}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}@keyframes dot{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+select{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);max-width:100%}
+button:focus-visible,select:focus-visible,input:focus-visible,.trow:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.inrow input:focus{outline:none;border-color:var(--blue)}
+.btn{white-space:nowrap}.m{overflow-wrap:anywhere}
+@media(max-width:900px){.chat{height:72vh;min-height:420px}}
+@media(max-width:600px){body{font-size:14px}.topin{gap:8px;padding:10px 12px}.brand small{display:none}.tabs{margin-left:0;width:100%;justify-content:space-between}.tab{padding:7px 10px;font-size:13px}.wrap{padding:12px}.card{padding:12px;border-radius:12px}.grid{gap:12px}.item{padding:8px}.item .c{font-size:13px}.ico{width:30px;height:30px;font-size:16px}.flightbar{gap:10px;padding:12px}.flightbar .big{font-size:18px}.opt{flex-wrap:wrap}.opt .cost{margin-left:auto}.trow{flex-wrap:wrap}.trow .btn{width:100%}.m{max-width:92%}.dests{grid-template-columns:1fr}.tot{font-size:14px}}
+.card h3{flex-wrap:wrap;white-space:nowrap}
+.card h3 select{white-space:normal;min-width:0;flex:1 1 200px}

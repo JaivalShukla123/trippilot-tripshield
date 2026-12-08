@@ -8,6 +8,10 @@ const post = async (url, body) => { const r = await fetch(url, { method: "POST",
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+function Typing({ label }) {
+  return <div className="m a typing" aria-label={label}><span className="dots"><i /><i /><i /></span><span className="mute" style={{ fontSize: 13 }}>{label}</span></div>;
+}
+
 function Options({ opts, onSwap, onClose, busy }) {
   const label = opts.kind === "hotel" ? "hotels" : "flights";
   return (
@@ -105,7 +109,7 @@ function Plan({ state, setState, onBooked }) {
     <div className="grid">
       <div className="card chat">
         <h3>💬 Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
-        <div className="msgs">
+        <div className="msgs" role="log" aria-live="polite">
           {state.messages.length === 0 && <div className="empty">Tell me where, when, who and your budget. I'll ask for anything missing.
             <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
           {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
@@ -114,7 +118,7 @@ function Plan({ state, setState, onBooked }) {
               <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>{o.reason}</div>
               <button className="btn" onClick={() => send(`Let's do ${o.name}`)}>Plan {o.name}</button></div>))}</div>}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
-          {busy && <div className="m a">{typeof busy === "string" ? `${busy} with suppliers…` : "Thinking…"}</div>}
+          {busy && <Typing label={typeof busy === "string" ? `${busy} with suppliers` : "TripPilot is typing"} />}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
           <div ref={end} />
         </div>
@@ -181,14 +185,14 @@ function Trips({ trips, setTrips, go }) {
       </div>
       <div className="card chat">
         <h3>🙋 Ask about this booking</h3>
-        <div className="msgs">
+        <div className="msgs" role="log" aria-live="polite">
           {chat.length === 0 && <div className="empty">Ask anything about the trip, get vouchers, or change and cancel bookings.
             <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
           {chat.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action?.type === "modify" && !busy && <div className="row"><button className="btn ok" onClick={() => doModify(last.action)}>{last.action.delta > 0 ? `Yes, change it (+${inr(last.action.delta)})` : "Yes, make the change"}</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left the booking as it is." }])}>Keep as is</button></div>}
           {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>}
           {last?.action?.type === "cancel" && !busy && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
-          {busy && <div className="m a">Checking…</div>}
+          {busy && <Typing label="Checking your booking" />}
         </div>
         <form className="inrow" onSubmit={(e) => { e.preventDefault(); ask(q); }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your booking…" /><button className="btn" disabled={busy}>Ask</button></form>
       </div>
