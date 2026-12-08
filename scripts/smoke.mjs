@@ -187,5 +187,17 @@ console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");
 
+console.log("\n# Budget changes");
+const { parseText } = await import("../lib/parse.js");
+for (const [text, want] of [["budget is 10lack", 1000000], ["2.5 lacs", 250000], ["₹3L", 300000], ["10 lakh", 1000000], ["1 crore budget", 10000000], ["budget 80k", 80000], ["budget of 4,50,000", 450000]])
+  check(parseText(text).budget === want, `"${text}" reads as ₹${want.toLocaleString("en-IN")}`);
+const b0 = await converse(["7 nights in Dubai in Feb, family of 4 from Mumbai, budget 3L"]);
+const b1 = await runAgent({ message: "budget is 10lack", prefs: b0.prefs, itinerary: b0.itinerary, history: [] });
+const nT = (x) => x.items.filter((i) => i.type === "tour").length;
+check(b1.itinerary.budget === 1000000 && /Budget updated to ₹10,00,000/.test(b1.reply), "A new budget is taken and said back");
+check(nT(b1.itinerary) > nT(b0.itinerary) && b1.itinerary.total <= 1000000, "A much bigger budget adds activities and still fits");
+const b2 = await runAgent({ message: "budget 2.5 lakh", prefs: b1.prefs, itinerary: b1.itinerary, history: [] });
+check(b2.itinerary.total <= 250000, "A lower budget trims the plan to fit");
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);
