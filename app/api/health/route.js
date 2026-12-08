@@ -1,4 +1,5 @@
 import { chat, MODEL } from "../../../lib/llm.js";
+export const maxDuration = 60;
 // Reports whether the AI model is reachable. Never returns the key.
 // ?list=1 lists available chat models; ?model=<id> tests a specific one.
 export async function GET(req) {
