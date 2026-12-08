@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { TOURS } from "../lib/data.js";
 
 const ICON = { flight: "✈️", hotel: "🏨", transfer: "🚐", tour: "🎟️" };
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
@@ -42,7 +43,12 @@ function Plan({ state, setState, onBooked }) {
     setBusy(false);
   };
   const it = state.itinerary; const last = state.messages[state.messages.length - 1];
-  const starters = ["5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L", "Honeymoon in Dubai, 4 nights from Delhi on 14 Feb, 2 adults, ₹2.5 lakh, love food", "Solo trip from Bengaluru to Dubai, 3 nights in March, ₹1.2L"];
+  const starters = ["5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L", "Singapore with the kids, 4 nights from Chennai in May, 2 adults 2 kids, ₹3.5L", "Honeymoon in Bali, 5 nights from Delhi in June, ₹3 lakh, love food", "Goa long weekend from Pune, 3 nights in Dec, 2 adults, ₹60k"];
+  const short = (n) => n.split(/,| with| and /)[0];
+  const planTours = it ? it.items.filter((i) => i.type === "tour").map((i) => i.refId) : [];
+  const firstTour = TOURS.find((t) => t.id === planTours[0]);
+  const extraTour = it ? TOURS.find((t) => t.city === it.destinationCode && !planTours.includes(t.id)) : null;
+  const editChips = ["Make it cheaper", firstTour && `Skip the ${short(firstTour.name)}`, extraTour && `Add ${short(extraTour.name)}`, "Book it"].filter(Boolean);
   return (
     <div className="grid">
       <div className="card chat">
@@ -56,9 +62,9 @@ function Plan({ state, setState, onBooked }) {
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
           <div ref={end} />
         </div>
-        {it && <div className="chips">{["Make it cheaper", "Skip the safari", "Add Abu Dhabi day trip", "Switch to IndiGo", "Book it"].map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
+        {it && <div className="chips">{editChips.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
         <form className="inrow" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 5 nights in Dubai in Feb, family of 4…" />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 4 nights in Singapore in May, family of 4…" />
           <button className="btn" disabled={busy}>Send</button></form>
       </div>
       <div className="card">
@@ -125,7 +131,7 @@ function Shield({ trips, setTrips, go }) {
     <div className="grid">
       <div className="card">
         <h3>🛡️ Trip Shield · agent console <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => { setSel(+e.target.value); setPlan(null); setResult(null); }}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id}</option>)}</select>}</h3>
-        <div className="flightbar"><div><div className="mute" style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl.title.split(" ").slice(1, 3).join(" ")}</div></div>
+        <div className="flightbar"><div><div className="mute" style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl.flightNo || fl.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")}</div></div>
           <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
           <div style={{ textAlign: "right" }}>Arrives<br /><span className="big">{plan ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : fl.arr || fl.detail.match(/lands (\d\d:\d\d)/)?.[1]}</span></div></div>
         <div className="row" style={{ marginTop: 12 }}>

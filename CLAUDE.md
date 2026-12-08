@@ -5,7 +5,9 @@ VoyageHack 4.0 (TBO) round 2 prototype for Team Winners. Problem statement: Virt
 ## How it works
 - `lib/agent.js` is the chat agent. It tries the NVIDIA model first and falls back to rules (`lib/parse.js`). Prices and totals always come from code, never from the model.
 - `lib/planner.js` builds and prices itineraries within the budget. `lib/shield.js` handles flight-delay impact, minimum-cost repair options and applying them.
-- `lib/data.js` holds the sample inventory: 11 Indian departure cities, Dubai as the only destination.
+- `lib/data.js` holds the sample inventory: 11 Indian departure cities; Dubai, Singapore, Bali and Goa as destinations. Hotels, tours and transfers carry a `city` field.
+- `npm run smoke` exits non-zero on any failed check; run it with `DEMO_MODE=scripted` to test the rules backup.
+- `/api/health?version=1` returns the live commit, used to confirm a Vercel deploy went out.
 - Bookings live in browser localStorage, and there is no database.
 
 ## Rules

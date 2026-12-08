@@ -4,6 +4,8 @@ export const maxDuration = 60;
 // ?list=1 lists available chat models; ?model=<id> tests a specific one.
 export async function GET(req) {
   const url = new URL(req.url);
+  // ?version=1 shows which commit is live, without calling the model.
+  if (url.searchParams.get("version")) return Response.json({ commit: (process.env.VERCEL_GIT_COMMIT_SHA || "local").slice(0, 7) });
   if (url.searchParams.get("list")) {
     const r = await fetch("https://integrate.api.nvidia.com/v1/models", { headers: { Authorization: `Bearer ${process.env.NVIDIA_API_KEY}` } });
     const d = await r.json();

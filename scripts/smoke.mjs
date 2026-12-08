@@ -1,14 +1,58 @@
-// Runs the main journey without a browser: plan, book, delay, repair.
+// Runs the main journeys without a browser. Exits non-zero if any check fails.
 import { runAgent } from "../lib/agent.js";
 import { book } from "../lib/trips.js";
 import { planRepairs, applyPlan } from "../lib/shield.js";
-let s = {};
-for (const m of ["5 nights in Dubai in Feb, family of 4", "from Mumbai, budget 3 lakh, we love food and adventure"]) {
-  s = await runAgent({ message: m, prefs: s.prefs, itinerary: s.itinerary });
-  console.log("Agent:", s.reply);
+
+let failed = 0;
+const check = (ok, label) => { console.log(`${ok ? "PASS" : "FAIL"} ${label}`); if (!ok) failed++; };
+async function converse(messages) {
+  let s = {};
+  for (const m of messages) {
+    s = await runAgent({ message: m, prefs: s.prefs, itinerary: s.itinerary, history: [] });
+    console.log("  Agent:", s.reply);
+  }
+  return s;
 }
+
+// 1. Dubai: plan, book, delay, repair (the original demo).
+console.log("\n# Dubai plan, book and Trip Shield");
+const s = await converse(["5 nights in Dubai in Feb, family of 4", "from Mumbai, budget 3 lakh, we love food and adventure"]);
+check(s.itinerary?.destinationCode === "DXB" && s.itinerary.total <= 300000, "Dubai plan fits ₹3L");
 const trip = book(s.itinerary);
 const plan = planRepairs(trip, 220);
-console.log(`Delay hits ${plan.impacts.length} bookings. Minimum extra cost ₹${plan.minCost}, worst case ₹${plan.worstCost}.`);
+console.log(`  Delay hits ${plan.impacts.length} bookings. Minimum extra cost ₹${plan.minCost}, worst case ₹${plan.worstCost}.`);
+check(plan.impacts.length > 0 && plan.minCost <= plan.worstCost, "Delay plan picks the minimum cost");
 const r = await applyPlan(trip, plan);
-r.steps.forEach((x) => console.log(" -", x.item, "→", x.action, `(${x.channel})`));
+r.steps.forEach((x) => console.log("   -", x.item, "→", x.action, `(${x.channel})`));
+
+// 2. New destinations, each priced from inventory for that city only.
+for (const [msg, code] of [
+  ["Singapore with the kids, 4 nights from Chennai in May, 2 adults 2 kids, ₹3.5L", "SIN"],
+  ["Honeymoon in Bali, 5 nights from Delhi in June, ₹3 lakh, love food", "DPS"],
+  ["Goa long weekend from Pune, 3 nights in Dec, 2 adults, ₹60k", "GOI"],
+  ["Bali from Jaipur, 4 nights in July, 2 adults, ₹2.5L", "DPS"],
+]) {
+  console.log(`\n# ${code}: ${msg}`);
+  const x = await converse([msg]);
+  const it = x.itinerary;
+  check(it?.destinationCode === code, `${code} itinerary built`);
+  if (it) {
+    const sum = it.items.reduce((a, i) => a + i.cost, 0);
+    check(sum === it.total, `${code} total equals the sum of item prices`);
+    check(it.items.some((i) => i.type === "hotel") && it.items.some((i) => i.type === "tour"), `${code} has a hotel and tours`);
+  }
+}
+
+// 3. Edits work for any destination.
+console.log("\n# Edit a Goa plan");
+const g = await converse(["Goa from Mumbai, 4 nights in Jan, 2 adults, ₹1 lakh", "skip the river cruise"]);
+check(!g.itinerary.items.some((i) => i.refId === "TO-MCR"), "Skipped tour is gone");
+check(g.itinerary.items.some((i) => i.type === "tour"), "Other tours stay");
+
+// 4. Unsupported destination asks instead of silently switching.
+console.log("\n# Unsupported destination");
+const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
+check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");
+
+console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+process.exit(failed ? 1 : 0);
