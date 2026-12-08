@@ -8,7 +8,26 @@ const post = async (url, body) => { const r = await fetch(url, { method: "POST",
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
-function Items({ items, showStatus }) {
+function Options({ opts, onSwap, onClose, busy }) {
+  const label = opts.kind === "hotel" ? "hotels" : "flights";
+  return (
+    <div className="opts pop">
+      <div className="row"><b>Compare {label}</b><span className="mute" style={{ fontSize: 12 }}>Whole-trip price change · cancellation policy</span><span className="sp" /><button className="x" onClick={onClose} aria-label="Close">×</button></div>
+      {opts.loading && <div className="mute" style={{ padding: 10 }}>Loading {label}…</div>}
+      {opts.err && <div className="errbox">{opts.err}</div>}
+      {opts.list?.map((o) => (
+        <div key={o.id} className={"opt " + (o.current ? "on" : "")} style={{ cursor: "default" }}>
+          <div style={{ flex: 1, minWidth: 0 }}><b>{o.name}</b>{o.current && <span className="pill" style={{ marginLeft: 6 }}>Current</span>}<br /><small>{o.sub}</small><br /><small>{o.policy}</small></div>
+          <div style={{ textAlign: "right" }}>
+            <div className="cost" style={{ color: o.current ? "var(--mute)" : o.diff > 0 ? "var(--bad)" : "var(--ok)" }}>{o.current ? inr(o.total) : `${o.diff > 0 ? "+" : o.diff < 0 ? "−" : "±"}${inr(Math.abs(o.diff))}`}</div>
+            {o.overBudget && !o.current && <small style={{ color: "var(--warn)" }}>over budget</small>}
+            {!o.current && <div><button className="btn sm" disabled={busy} onClick={() => onSwap(o)}>Switch</button></div>}
+          </div>
+        </div>))}
+    </div>);
+}
+
+function Items({ items, showStatus, onCompare }) {
   const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
   return days.map((d) => (
     <div className="day" key={d}><h4>Day {d + 1} · {items.find((i) => i.day === d).date}</h4>
@@ -16,7 +35,8 @@ function Items({ items, showStatus }) {
         <div className="item pop" key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
           <div className="ico">{ICON[i.type]}</div>
           <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
-            <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div></div>
+            <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
+            {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}</div>
           <div className="c">{inr(i.cost)}</div>
         </div>))}
     </div>));
@@ -24,7 +44,23 @@ function Items({ items, showStatus }) {
 
 function Plan({ state, setState, onBooked }) {
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [opts, setOpts] = useState(null);
   const end = useRef(null);
+  const openOptions = async (kind, itinerary = state.itinerary) => {
+    if (!itinerary) return;
+    setOpts({ kind, loading: true });
+    try { const r = await post("/api/options", { itinerary, kind, budget: state.prefs.budget }); setOpts({ kind, list: r.options }); }
+    catch { setOpts({ kind, err: "Couldn't load the options. Try again." }); }
+  };
+  const swap = async (o) => {
+    setBusy(true);
+    try {
+      const r = await post("/api/swap", { itinerary: state.itinerary, kind: opts.kind, id: o.id, prefs: state.prefs });
+      setState({ ...state, itinerary: r.itinerary, prefs: r.prefs, messages: [...state.messages, { role: "assistant", content: r.reply }] });
+      setOpts(null);
+    } catch { setOpts({ ...opts, err: "That option isn't available any more. Pick another." }); }
+    setBusy(false);
+  };
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [state.messages, busy]);
   const send = async (msg) => {
     if (!msg.trim() || busy) return;
@@ -33,6 +69,8 @@ function Plan({ state, setState, onBooked }) {
     try {
       const r = await post("/api/chat", { message: msg, prefs: state.prefs, itinerary: state.itinerary, history: state.messages });
       setState({ ...state, messages: [...messages, { role: "assistant", content: r.reply, action: r.action, options: r.options }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" });
+      if (r.action === "show_options") openOptions(r.kind, r.itinerary ?? state.itinerary);
+      else if (r.itinerary !== state.itinerary) setOpts(null);
     } catch { setErr("Couldn't reach the agent. Try again."); setState({ ...state, messages }); }
     setBusy(false);
   };
@@ -48,7 +86,7 @@ function Plan({ state, setState, onBooked }) {
   const planTours = it ? it.items.filter((i) => i.type === "tour").map((i) => i.refId) : [];
   const firstTour = TOURS.find((t) => t.id === planTours[0]);
   const extraTour = it ? TOURS.find((t) => t.city === it.destinationCode && !planTours.includes(t.id)) : null;
-  const editChips = ["Make it cheaper", firstTour && `Skip the ${short(firstTour.name)}`, extraTour && `Add ${short(extraTour.name)}`, "Book it"].filter(Boolean);
+  const editChips = ["Make it cheaper", firstTour && `Skip the ${short(firstTour.name)}`, extraTour && `Add ${short(extraTour.name)}`, "Show me other hotels", "Book it"].filter(Boolean);
   return (
     <div className="grid">
       <div className="card chat">
@@ -74,7 +112,8 @@ function Plan({ state, setState, onBooked }) {
       <div className="card">
         <h3>🗺️ Itinerary {it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
         {!it ? <div className="empty">Your day-by-day plan with live prices will appear here.</div> : <>
-          <Items items={it.items} />
+          {opts && <Options opts={opts} busy={busy} onSwap={swap} onClose={() => setOpts(null)} />}
+          <Items items={it.items} onCompare={(k) => openOptions(k)} />
           <div className="tot"><span>Total for everyone</span><span>{inr(it.total)}</span></div>
           <div className="row mute" style={{ marginTop: 6, fontSize: 13 }}><span>Budget {inr(it.budget)}</span><span className="sp" /><span style={{ color: it.overBudget ? "var(--bad)" : "var(--ok)", fontWeight: 600 }}>{it.overBudget ? `${inr(it.total - it.budget)} over` : `${inr(it.budget - it.total)} left`}</span></div>
           <div className="bar"><i style={{ width: Math.min(100, (it.total / it.budget) * 100) + "%", background: it.overBudget ? "var(--bad)" : "var(--blue)" }} /></div>

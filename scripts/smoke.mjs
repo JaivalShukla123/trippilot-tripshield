@@ -61,7 +61,22 @@ pick = await runAgent({ message: "from Mumbai, 2 adults", prefs: pick.prefs, iti
 console.log("  Agent:", pick.reply);
 check(pick.itinerary?.destinationCode === ins.options[0].code && pick.itinerary.nights === 3 && pick.itinerary.budget === 150000, "Picked destination is planned with the earlier dates and budget");
 
-// 5. Unsupported destination asks instead of silently switching.
+// 5. Compare and swap hotels and flights.
+console.log("\n# Compare options");
+const { alternatives, swapChoice } = await import("../lib/planner.js");
+const base = s.itinerary;
+const hotels = alternatives(base, "hotel", 300000);
+check(hotels.length === 5 && hotels.filter((h) => h.current).length === 1 && hotels.every((h) => h.policy), "5 Dubai hotels with one current and a policy each");
+const cheaper = hotels.find((h) => !h.current && h.diff < 0) || hotels.find((h) => !h.current);
+const swapped = swapChoice(base, "hotel", cheaper.id, 300000);
+check(swapped.total === base.total + cheaper.diff, `Swap to ${cheaper.name} changes the total by exactly ${cheaper.diff}`);
+check(swapped.items.filter((i) => i.type === "tour").map((i) => i.refId).join() === base.items.filter((i) => i.type === "tour").map((i) => i.refId).join(), "Tours stay the same after a hotel swap");
+const flights = alternatives(base, "flight", 300000);
+check(flights.length === 3 && flights.every((f) => /Refundable|Non-refundable/.test(f.policy)), "3 Mumbai-Dubai flights with fare rules");
+const cmd = await runAgent({ message: "show me other hotels", prefs: s.prefs, itinerary: base });
+check(cmd.action === "show_options" && cmd.kind === "hotel" && cmd.itinerary === base, "Chat 'show me other hotels' opens the list without changing the plan");
+
+// 6. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");
