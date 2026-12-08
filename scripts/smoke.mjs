@@ -76,7 +76,25 @@ check(flights.length === 3 && flights.every((f) => /Refundable|Non-refundable/.t
 const cmd = await runAgent({ message: "show me other hotels", prefs: s.prefs, itinerary: base });
 check(cmd.action === "show_options" && cmd.kind === "hotel" && cmd.itinerary === base, "Chat 'show me other hotels' opens the list without changing the plan");
 
-// 6. Unsupported destination asks instead of silently switching.
+// 6. Re-check prices before booking.
+console.log("\n# Price and availability re-check");
+const { recheckPrices } = await import("../lib/recheck.js");
+const bookMsg = await runAgent({ message: "Book it", prefs: s.prefs, itinerary: base });
+check(bookMsg.action === "recheck" && !/booked\b(?! until)/i.test(bookMsg.reply.replace("before I book", "")), "'Book it' starts a re-check and doesn't claim a booking");
+const same = recheckPrices(base, { force: "none" });
+check(!same.changed && same.newTotal === base.total, "No change: same total");
+const up = recheckPrices(base, { force: "price" });
+console.log("  " + up.summary.replace(/\n/g, "\n  "));
+check(up.changed && up.newTotal === up.itinerary.items.reduce((a, i) => a + i.cost, 0) && up.newTotal !== base.total, "Price change is flagged and the new total adds up");
+const so = recheckPrices(base, { force: "soldout" });
+console.log("  " + so.summary.replace(/\n/g, "\n  "));
+check(so.changed && so.changes[0].soldOut && so.itinerary.items.filter((i) => i.type === "tour").length >= base.items.filter((i) => i.type === "tour").length - 1, "Sold-out tour is flagged and replaced or removed");
+let hits = 0; for (let k = 0; k < 2000; k++) if (recheckPrices(base).changed) hits++;
+check(hits > 300 && hits < 500, `Random change rate about 1 in 5 (${hits}/2000)`);
+const booked = book(up.itinerary);
+check(booked.total === up.newTotal && booked.items.every((i) => i.was === undefined), "Booking uses the accepted re-checked prices");
+
+// 7. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");

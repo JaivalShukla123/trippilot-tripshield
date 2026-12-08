@@ -37,7 +37,7 @@ function Items({ items, showStatus, onCompare }) {
           <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
             {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}</div>
-          <div className="c">{inr(i.cost)}</div>
+          <div className="c">{i.was !== undefined && i.was !== i.cost && <s className="mute" style={{ fontWeight: 400, marginRight: 6 }}>{inr(i.was)}</s>}{inr(i.cost)}</div>
         </div>))}
     </div>));
 }
@@ -69,9 +69,22 @@ function Plan({ state, setState, onBooked }) {
     try {
       const r = await post("/api/chat", { message: msg, prefs: state.prefs, itinerary: state.itinerary, history: state.messages });
       setState({ ...state, messages: [...messages, { role: "assistant", content: r.reply, action: r.action, options: r.options }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" });
+      if (r.action === "recheck") { await recheck({ ...state, messages: [...messages, { role: "assistant", content: r.reply }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" }); return; }
       if (r.action === "show_options") openOptions(r.kind, r.itinerary ?? state.itinerary);
       else if (r.itinerary !== state.itinerary) setOpts(null);
     } catch { setErr("Couldn't reach the agent. Try again."); setState({ ...state, messages }); }
+    setBusy(false);
+  };
+  // Re-prices every item before booking. ?recheck=price or ?recheck=soldout in the URL forces a change for demos.
+  const recheck = async (base) => {
+    setBusy("Re-checking prices"); setOpts(null);
+    try {
+      const force = new URLSearchParams(window.location.search).get("recheck") || undefined;
+      const r = await post("/api/recheck", { itinerary: base.itinerary, force });
+      setState({ ...base, itinerary: r.itinerary, messages: [...base.messages, { role: "assistant", content: r.summary, action: "confirm_booking", changed: r.changed }] });
+    } catch {
+      setState({ ...base, messages: [...base.messages, { role: "assistant", content: "I couldn't reach the suppliers to re-check prices, so I haven't booked anything. Try \"book it\" again in a moment." }] });
+    }
     setBusy(false);
   };
   const confirm = async () => {
@@ -99,8 +112,8 @@ function Plan({ state, setState, onBooked }) {
             <div key={o.code} className="dest pop"><div className="row"><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
               <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>{o.reason}</div>
               <button className="btn" onClick={() => send(`Let's do ${o.name}`)}>Plan {o.name}</button></div>))}</div>}
-          {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>Confirm and book {inr(it?.total)}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
-          {busy && <div className="m a">Thinking…</div>}
+          {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
+          {busy && <div className="m a">{typeof busy === "string" ? `${busy} with suppliers…` : "Thinking…"}</div>}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
           <div ref={end} />
         </div>
