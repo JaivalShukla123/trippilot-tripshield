@@ -39,3 +39,5 @@ button{font:inherit;cursor:pointer}input{font:inherit}
 .wa{background:#e7fbe9;border-radius:12px;padding:12px;border:1px solid #bfe8c4;white-space:pre-wrap}
 .mode{font-size:12px;color:var(--mute)}
 @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}.pop{animation:pop .3s ease}
+.dests{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.dest{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+.pill.warn{background:var(--warn-l);color:var(--warn)}

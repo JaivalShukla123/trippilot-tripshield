@@ -49,7 +49,19 @@ const g = await converse(["Goa from Mumbai, 4 nights in Jan, 2 adults, ₹1 lakh
 check(!g.itinerary.items.some((i) => i.refId === "TO-MCR"), "Skipped tour is gone");
 check(g.itinerary.items.some((i) => i.type === "tour"), "Other tours stay");
 
-// 4. Unsupported destination asks instead of silently switching.
+// 4. Inspiration: no destination, so recommend 2-3 with reasons and rough totals, then let them pick.
+console.log("\n# Inspiration");
+const ins = await converse(["somewhere warm in Feb for 4 days, 1.5L"]);
+check(ins.action === "pick_destination" && ins.options?.length >= 2 && ins.options.length <= 3, "Recommends 2-3 destinations");
+check(!ins.options?.some((o) => o.code === "DPS"), "Bali (wet season in Feb) is not recommended");
+check(ins.options?.every((o) => /₹[\d,]+/.test(o.totalLabel) && o.reason.length > 20), "Each has a reason and a rough total");
+let pick = await runAgent({ message: `Let's do ${ins.options[0].name}`, prefs: ins.prefs, itinerary: null });
+console.log("  Agent:", pick.reply);
+pick = await runAgent({ message: "from Mumbai, 2 adults", prefs: pick.prefs, itinerary: null });
+console.log("  Agent:", pick.reply);
+check(pick.itinerary?.destinationCode === ins.options[0].code && pick.itinerary.nights === 3 && pick.itinerary.budget === 150000, "Picked destination is planned with the earlier dates and budget");
+
+// 5. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");

@@ -32,7 +32,7 @@ function Plan({ state, setState, onBooked }) {
     setState({ ...state, messages }); setText(""); setBusy(true); setErr("");
     try {
       const r = await post("/api/chat", { message: msg, prefs: state.prefs, itinerary: state.itinerary, history: state.messages });
-      setState({ ...state, messages: [...messages, { role: "assistant", content: r.reply, action: r.action }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" });
+      setState({ ...state, messages: [...messages, { role: "assistant", content: r.reply, action: r.action, options: r.options }], prefs: r.prefs, itinerary: r.itinerary ?? state.itinerary, mode: r.usedModel ? "AI model" : "Rules backup" });
     } catch { setErr("Couldn't reach the agent. Try again."); setState({ ...state, messages }); }
     setBusy(false);
   };
@@ -43,7 +43,7 @@ function Plan({ state, setState, onBooked }) {
     setBusy(false);
   };
   const it = state.itinerary; const last = state.messages[state.messages.length - 1];
-  const starters = ["5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L", "Singapore with the kids, 4 nights from Chennai in May, 2 adults 2 kids, ₹3.5L", "Honeymoon in Bali, 5 nights from Delhi in June, ₹3 lakh, love food", "Goa long weekend from Pune, 3 nights in Dec, 2 adults, ₹60k"];
+  const starters = ["Somewhere warm in Feb for 4 days, ₹1.5L", "5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L","Singapore with the kids, 4 nights from Chennai in May, 2 adults 2 kids, ₹3.5L", "Honeymoon in Bali, 5 nights from Delhi in June, ₹3 lakh, love food", "Goa long weekend from Pune, 3 nights in Dec, 2 adults, ₹60k"];
   const short = (n) => n.split(/,| with| and /)[0];
   const planTours = it ? it.items.filter((i) => i.type === "tour").map((i) => i.refId) : [];
   const firstTour = TOURS.find((t) => t.id === planTours[0]);
@@ -57,6 +57,10 @@ function Plan({ state, setState, onBooked }) {
           {state.messages.length === 0 && <div className="empty">Tell me where, when, who and your budget. I'll ask for anything missing.
             <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
           {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
+          {last?.action === "pick_destination" && last.options?.length > 0 && !busy && <div className="dests">{last.options.map((o) => (
+            <div key={o.code} className="dest pop"><div className="row"><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
+              <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>{o.reason}</div>
+              <button className="btn" onClick={() => send(`Let's do ${o.name}`)}>Plan {o.name}</button></div>))}</div>}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>Confirm and book {inr(it?.total)}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
           {busy && <div className="m a">Thinking…</div>}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
