@@ -138,7 +138,7 @@ function Plan({ state, setState, onBooked }) {
 
 function Trips({ trips, setTrips, go }) {
   const [sel, setSel] = useState(0); const [q, setQ] = useState(""); const [chat, setChat] = useState([]); const [busy, setBusy] = useState(false);
-  const trip = trips[sel];
+  const trip = trips[sel] || trips[0];
   if (!trip) return <div className="card empty">No bookings yet. Plan a trip and book it first.<div style={{ marginTop: 12 }}><button className="btn" onClick={() => go("plan")}>Plan a trip</button></div></div>;
   const ask = async (question) => {
     if (!question.trim()) return; setBusy(true); setQ("");
@@ -173,7 +173,7 @@ function Trips({ trips, setTrips, go }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => setSel(+e.target.value)}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id}</option>)}</select>}</h3>
+        <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
         <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
         <Items items={trip.items} showStatus onVoucher={voucher} />
         <h3 style={{ marginTop: 16 }}>🧾 Activity log</h3>
@@ -197,11 +197,61 @@ function Trips({ trips, setTrips, go }) {
 
 const EVENTS = [["delay", "Flight delayed"], ["cancel", "Flight cancelled"], ["tour", "Tour cancelled by supplier"]];
 
+const STATUS = { at_risk: ["At risk", "risk"], fixed: ["Fixed", "fixed"] };
+const statusOf = (t) => STATUS[t.shield?.status] || ["On track", "track"];
+const shortDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
+  const [now, setNow] = useState(null);
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
+  const count = (s) => trips.filter((t) => statusOf(t)[1] === s).length;
+  const order = { risk: 0, track: 1, fixed: 2 };
+  const rows = trips.map((t, i) => ({ t, i })).sort((a, b) => order[statusOf(a.t)[1]] - order[statusOf(b.t)[1]] || a.t.startDate.localeCompare(b.t.startDate));
+  return (
+    <div className="card">
+      <h3>🛡️ Trip Shield · all trips <span className="sp" />{now && <span className="live"><i />Live · last scan {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}</h3>
+      <p className="mute" style={{ marginTop: 0 }}>Trip Shield watches every flight, transfer, hotel and tour on booked trips and plans the minimum-cost fix when something breaks. Nothing is sent to suppliers until you approve.</p>
+      <div className="tiles">
+        <div className="tile"><b>{trips.length}</b><span>Trips watched</span></div>
+        <div className="tile risk"><b>{count("risk")}</b><span>At risk</span></div>
+        <div className="tile fixed"><b>{count("fixed")}</b><span>Fixed</span></div>
+        <div className="tile track"><b>{count("track")}</b><span>On track</span></div>
+      </div>
+      {err && <div className="errbox">{err}</div>}
+      {trips.length === 0 ? <div className="empty">No booked trips yet. Load three sample trips to see the agent view, or plan and book one.
+        <div className="row" style={{ justifyContent: "center", marginTop: 12 }}><button className="btn" onClick={onLoadDemo} disabled={busy}>{busy ? "Loading…" : "Load demo data"}</button><button className="btn ghost" onClick={() => go("plan")}>Plan a trip</button></div></div> : <>
+        <div className="trows">{rows.map(({ t, i }) => {
+          const [label, cls] = statusOf(t);
+          const fl = t.items.find((x) => x.type === "flight" && x.status !== "Cancelled");
+          return (
+            <div key={t.id} className={"trow pop " + cls} onClick={() => onOpen(i)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(i)}>
+              <div className="tmain"><div className="row" style={{ gap: 8 }}><b>{t.traveller}</b><span className={"st " + cls}>{label}</span></div>
+                <div className="mute" style={{ fontSize: 13 }}>{t.origin} → {t.destination} · {shortDate(t.startDate)} · {t.nights} nights · {fl?.flightNo || ""} · {t.id}</div>
+                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `⚠️ ${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `✅ ${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time · all suppliers confirmed."}</div></div>
+              <button className={"btn sm" + (cls === "risk" ? " bad" : " ghost")} onClick={(e) => { e.stopPropagation(); onOpen(i); }}>{cls === "risk" ? "Review fixes" : "Open"}</button>
+            </div>);
+        })}</div>
+        <div className="row" style={{ marginTop: 12 }}><span className="mute" style={{ fontSize: 13 }}>Demo trips are built with the real planner and Trip Shield rules.</span><span className="sp" /><button className="btn ghost sm" onClick={onLoadDemo} disabled={busy}>{busy ? "Loading…" : "Load demo data"}</button></div>
+      </>}
+    </div>);
+}
+
 function Shield({ trips, setTrips, go }) {
-  const [sel, setSel] = useState(0); const [kind, setKind] = useState("delay"); const [delay, setDelay] = useState(220); const [tourConf, setTourConf] = useState("");
+  const [open, setOpen] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const loadDemo = async () => {
+    setBusy(true); setErr("");
+    try { const r = await post("/api/demo", {}); setTrips([...r.trips, ...trips.filter((t) => !t.demo)]); setOpen(null); }
+    catch { setErr("Couldn't load the demo trips just now. Try again."); }
+    setBusy(false);
+  };
+  if (open === null || !trips[open]) return <Dashboard trips={trips} onOpen={setOpen} onLoadDemo={loadDemo} busy={busy} err={err} go={go} />;
+  return <Console key={trips[open].id} trips={trips} setTrips={setTrips} go={go} sel={open} onBack={() => setOpen(null)} />;
+}
+
+function Console({ trips, setTrips, go, sel, onBack }) {
+  const [kind, setKind] = useState("delay"); const [delay, setDelay] = useState(220); const [tourConf, setTourConf] = useState("");
   const [plan, setPlan] = useState(null); const [choices, setChoices] = useState({}); const [result, setResult] = useState(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const trip = trips[sel];
-  if (!trip) return <div className="card empty">Trip Shield watches booked trips. Book a trip first.<div style={{ marginTop: 12 }}><button className="btn" onClick={() => go("plan")}>Plan a trip</button></div></div>;
   const fl = trip.items.find((i) => i.type === "flight" && i.status !== "Cancelled");
   const tours = trip.items.filter((i) => i.type === "tour" && i.status !== "Cancelled");
   const reset = () => { setPlan(null); setResult(null); setErr(""); };
@@ -210,6 +260,8 @@ function Shield({ trips, setTrips, go }) {
     try {
       const p = await post("/api/shield/plan", { trip, event });
       setPlan(p); setChoices(Object.fromEntries(p.impacts.map((i) => [i.itemId, i.chosen])));
+      // Until the agent approves, the trip shows as at risk on the dashboard.
+      if (p.impacts.length) setTrips(trips.map((t, i) => i === sel ? { ...t, shield: { status: "at_risk", event: p.headline, at: new Date().toISOString(), pending: p.event, impacts: p.impacts.length, minCost: p.minCost } } : t));
     } catch { setErr("Couldn't build a fix plan just now. Nothing has been sent to suppliers. Try again."); }
     setBusy(false);
   };
@@ -232,7 +284,8 @@ function Shield({ trips, setTrips, go }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3>🛡️ Trip Shield · agent console <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => { setSel(+e.target.value); reset(); setTourConf(""); }}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id} · {t.traveller}</option>)}</select>}</h3>
+        <h3><button className="link" style={{ marginTop: 0, fontSize: 14 }} onClick={onBack}>← All trips</button><span className="sp" />🛡️ Agent console</h3>
+        {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><b>⚠️ {trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
         <div className="flightbar"><div><div style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")}</div></div>
           <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
           <div style={{ textAlign: "right" }}>{plan?.flight?.cancelled ? "Cancelled · now" : "Arrives"}<br /><span className="big">{plan?.flight ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : arrives}</span></div></div>

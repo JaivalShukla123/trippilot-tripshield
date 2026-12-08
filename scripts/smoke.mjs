@@ -170,7 +170,19 @@ for (const item of t0.items.filter((i, k, a) => a.findIndex((x) => x.type === i.
   check(doc.getNumberOfPages() === 1 && pdf.includes(item.confirmation) && pdf.includes(amount) && pdf.startsWith("%PDF"), `${item.type} voucher: 1 page, ref ${item.confirmation}, ${amount}`);
 }
 
-// 9. Unsupported destination asks instead of silently switching.
+// 9. Dashboard demo data: three trips, one of each status, priced by the planner.
+console.log("\n# Dashboard demo data");
+const { demoTrips } = await import("../lib/demo.js");
+const demo = await demoTrips();
+const st = (t) => t.shield?.status || "on_track";
+demo.forEach((t) => console.log(`  ${t.id} ${t.traveller} ${t.origin} → ${t.destination} ${t.startDate} · ${st(t)} ${t.shield?.event || ""}`));
+check(demo.length === 3 && ["at_risk", "fixed", "on_track"].every((s) => demo.some((t) => st(t) === s)), "3 demo trips: at risk, fixed and on track");
+check(demo.every((t) => t.id && t.items.every((i) => i.confirmation)), "Demo trips are fully booked");
+const pending = demo.find((t) => st(t) === "at_risk");
+const resolved = await applyPlan(pending, pending.shield.pending, {}, { useModel: false });
+check(resolved.trip.shield.status === "fixed" && !resolved.trip.shield.pending, "Approving the pending alert moves the trip to fixed");
+
+// 10. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");
