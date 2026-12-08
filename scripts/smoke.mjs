@@ -126,7 +126,17 @@ check(q4.action.delta > 0 && r4.trip.nights === 6 && live(r4.trip).find((i) => i
 const tampered = applyChange(t0, "add_tour", { tourId: "TO-USS", day: 2 });
 check(!!tampered.error, "A tour from another destination is refused");
 
-// 8. Unsupported destination asks instead of silently switching.
+// 8. Vouchers: one page per booking, with the right reference, price and policy.
+console.log("\n# Vouchers");
+const { buildVoucher } = await import("../lib/voucher.js");
+for (const item of t0.items.filter((i, k, a) => a.findIndex((x) => x.type === i.type) === k)) {
+  const doc = await buildVoucher(t0, item);
+  const pdf = doc.output();
+  const amount = "INR " + item.cost.toLocaleString("en-IN");
+  check(doc.getNumberOfPages() === 1 && pdf.includes(item.confirmation) && pdf.includes(amount) && pdf.startsWith("%PDF"), `${item.type} voucher: 1 page, ref ${item.confirmation}, ${amount}`);
+}
+
+// 9. Unsupported destination asks instead of silently switching.
 console.log("\n# Unsupported destination");
 const u = await converse(["4 nights in Paris from Delhi in May, 2 adults, ₹2L"]);
 check(!u.itinerary && /Paris/.test(u.reply), "Paris is declined and the agent asks where to go");

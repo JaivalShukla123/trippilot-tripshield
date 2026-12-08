@@ -27,7 +27,7 @@ function Options({ opts, onSwap, onClose, busy }) {
     </div>);
 }
 
-function Items({ items, showStatus, onCompare }) {
+function Items({ items, showStatus, onCompare, onVoucher }) {
   const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
   return days.map((d) => (
     <div className="day" key={d}><h4>Day {d + 1} · {items.find((i) => i.day === d).date}</h4>
@@ -36,7 +36,8 @@ function Items({ items, showStatus, onCompare }) {
           <div className="ico">{ICON[i.type]}</div>
           <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
-            {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}</div>
+            {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}
+            {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}>⬇ Download voucher</button>}</div>
           <div className="c">{i.was !== undefined && i.was !== i.cost && <s className="mute" style={{ fontWeight: 400, marginRight: 6 }}>{inr(i.was)}</s>}{inr(i.cost)}</div>
         </div>))}
     </div>));
@@ -155,6 +156,10 @@ function Trips({ trips, setTrips, go }) {
     } catch { setChat([...chat, { role: "assistant", content: "The cancellation didn't go through, so nothing has changed. Try again in a moment." }]); }
     setBusy(false);
   };
+  const voucher = async (item) => {
+    try { const { downloadVoucher } = await import("../lib/voucher.js"); await downloadVoucher(trip, item); }
+    catch { setChat([...chat, { role: "assistant", content: `I couldn't create the voucher for ${item.title} just now. Your booking is fine; try the button again.` }]); }
+  };
   const doModify = async (action) => {
     setBusy(true);
     try {
@@ -170,7 +175,7 @@ function Trips({ trips, setTrips, go }) {
       <div className="card">
         <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={sel} onChange={(e) => setSel(+e.target.value)}>{trips.map((t, i) => <option key={t.id} value={i}>{t.id}</option>)}</select>}</h3>
         <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
-        <Items items={trip.items} showStatus />
+        <Items items={trip.items} showStatus onVoucher={voucher} />
         <h3 style={{ marginTop: 16 }}>🧾 Activity log</h3>
         <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString()}</span><br />{l.text}</div>)}</div>
       </div>
