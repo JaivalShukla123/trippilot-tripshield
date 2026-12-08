@@ -22,8 +22,42 @@ const trip = book(s.itinerary);
 const plan = planRepairs(trip, 220);
 console.log(`  Delay hits ${plan.impacts.length} bookings. Minimum extra cost ₹${plan.minCost}, worst case ₹${plan.worstCost}.`);
 check(plan.impacts.length > 0 && plan.minCost <= plan.worstCost, "Delay plan picks the minimum cost");
-const r = await applyPlan(trip, plan);
+check(plan.impacts.length === 3 && plan.minCost === 1020 && plan.worstCost === 10070, "Delay demo numbers unchanged (3 bookings, ₹1,020 vs ₹10,070)");
+const r = await applyPlan(trip, plan.event);
 r.steps.forEach((x) => console.log("   -", x.item, "→", x.action, `(${x.channel})`));
+check(r.trip.shield?.status === "fixed" && r.total === plan.minCost, "Approved fixes cost the minimum and mark the trip fixed");
+
+// Trip Shield: flight cancelled. Rebook on the next flight on the same route, re-plan the day.
+console.log("\n# Trip Shield: flight cancelled");
+const { planCancellation, planTourCancel } = await import("../lib/shield.js");
+const cp = planCancellation(trip);
+const fImp = cp.impacts[0];
+fImp.options.forEach((o) => console.log(`   option: ${o.label} · seat ₹${o.seatCost} + ground ₹${o.groundCost}`));
+console.log(`  Chosen: ${fImp.chosen}. Ground impacts: ${cp.impacts.slice(1).map((i) => i.title + " → " + i.options.find((o) => o.id === i.chosen).label).join("; ") || "none"}. Minimum ₹${cp.minCost}, worst ₹${cp.worstCost}.`);
+check(fImp.options.length >= 2 && fImp.options.every((o) => /EK|6E|AI/.test(o.label)), "Same-route rebooking options listed");
+check(fImp.options[0].cost === Math.min(...fImp.options.map((o) => o.cost)) && cp.minCost === fImp.options[0].cost, "Cheapest whole plan (seat + knock-on fixes) is picked");
+const cr = await applyPlan(trip, cp.event);
+const newFl = cr.trip.items.find((i) => i.type === "flight");
+check(newFl.status === "Rebooked" && newFl.refId !== trip.items.find((i) => i.type === "flight").refId && cr.trip.items.some((i) => i.type === "transfer" && i.status === "Changed"), "Flight rebooked and pickup retimed");
+// Choosing tomorrow's protected rebooking replans across midnight.
+const tomorrow = fImp.options.find((o) => o.dayShift === 1);
+if (tomorrow) {
+  const cp2 = planCancellation(trip, { flightChoice: tomorrow.id });
+  const cr2 = await applyPlan(trip, cp2.event);
+  const fl2 = cr2.trip.items.find((i) => i.type === "flight");
+  const pick2 = cr2.trip.items.find((i) => i.type === "transfer" && i.status !== "Cancelled" && i.day <= 1);
+  check(fl2.day === 1 && pick2.day === 1 && cp2.impacts.some((i) => i.type === "hotel"), "Next-day rebooking moves the pickup to day 2 and tells the hotel");
+}
+
+// Trip Shield: tour cancelled by the supplier. Offer a similar tour or a refund.
+console.log("\n# Trip Shield: tour cancelled by supplier");
+const tourItem = trip.items.find((i) => i.type === "tour" && i.day > 0);
+const tp = planTourCancel(trip, { tourConf: tourItem.confirmation });
+tp.impacts[0].options.forEach((o) => console.log(`   option: ${o.label} · ₹${o.cost} · ${o.detail}`));
+check(tp.impacts[0].options.some((o) => o.id === "refund") && tp.impacts[0].options.some((o) => o.id.startsWith("swap:")), "Similar tour and full refund offered");
+check(tp.impacts[0].chosen === tp.impacts[0].options.slice().sort((a, b) => a.cost - b.cost)[0].id && tp.minCost === 0, "Minimum-cost option is preselected");
+const tr = await applyPlan(trip, tp.event);
+check(tr.trip.items.find((i) => i.confirmation === tourItem.confirmation).status === "Cancelled" && tr.steps.length === 1 && /cancelled by the operator|cancel/i.test(tr.travellerMsg), "Cancelled tour handled and traveller told");
 
 // 2. New destinations, each priced from inventory for that city only.
 for (const [msg, code] of [
