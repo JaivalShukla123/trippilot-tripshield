@@ -61,3 +61,4 @@ button:focus-visible,select:focus-visible,input:focus-visible,.trow:focus-visibl
 .card h3{flex-wrap:wrap;white-space:nowrap}
 .card h3 select{white-space:normal;min-width:0;flex:1 1 200px}
 .dest.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}
+.lead{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:4px 0 8px;font:inherit}

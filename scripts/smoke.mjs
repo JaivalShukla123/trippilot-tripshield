@@ -241,5 +241,17 @@ check(mf && mf.options.every((o) => o.cost > 0) && ms.impacts.some((i) => i.type
 const msApplied = await applyPlan(sTrip, ms.event, {}, { useModel: false });
 check(msApplied.trip.items.find((i) => i.type === "flight").status === "Rebooked" && /missed/.test(msApplied.travellerMsg) && msApplied.total === ms.minCost, "Missed flight fix applies at the minimum cost");
 
+console.log("\n# Reading the traveller and sane limits");
+const today = new Date("2026-12-17T12:00:00Z");
+const pg = parseText("Goa from Pune 3 nights Dec 2 adults 60k", today);
+check(pg.adults === 2 && pg.startDate === "2026-12-24", "\"Dec 2 adults\" is December and 2 adults, not 2 December");
+check(parseText("Singapore 4 nights from Delhi, 2 adults 1 kid, May, 3L", today).startDate === "2027-05-12" && parseText("Dubai 10 lakh feb", today).startDate === "2027-02-12", "A bare month name is read as the travel month");
+check(parseText("may I go to bali for 4 nights", today).startDate === undefined, "\"may I\" is not read as May");
+check(parseText("Bali 3 nights from Kolkata for 2 in Jan", today).adults === 2 && parseText("trip for 5 nights", today).adults === undefined, "\"for 2\" is the party size, \"for 5 nights\" is not");
+const big = await runAgent({ message: "Dubai from Delhi for 25 people, 4 nights, 10 lakh, in feb", prefs: {}, itinerary: null, history: [] });
+check(!big.itinerary && big.prefs.adults === undefined && /up to 9 adults/.test(big.reply), "25 people is refused politely, not planned");
+const zero = await runAgent({ message: "Dubai from Delhi 0 nights 2 adults 1 lakh in feb", prefs: {}, itinerary: null, history: [] });
+check(!zero.itinerary && /1 to 30 nights/.test(zero.reply), "0 nights asks again instead of planning a 0-night trip");
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

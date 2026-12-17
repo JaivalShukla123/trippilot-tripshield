@@ -50,6 +50,7 @@ function Items({ items, showStatus, onCompare, onVoucher }) {
 function Plan({ state, setState, onBooked }) {
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [opts, setOpts] = useState(null);
+  const [lead, setLead] = useState("");
   const end = useRef(null);
   const openOptions = async (kind, itinerary = state.itinerary) => {
     if (!itinerary) return;
@@ -94,7 +95,7 @@ function Plan({ state, setState, onBooked }) {
   };
   const confirm = async () => {
     setBusy(true);
-    try { const trip = await post("/api/book", { itinerary: state.itinerary, traveller: state.prefs.children ? "Mehta family" : "Mr Mehta" }); onBooked(trip); }
+    try { const trip = await post("/api/book", { itinerary: state.itinerary, traveller: lead.trim().slice(0, 60) || (state.prefs.children ? "Family booking" : "Guest booking") }); onBooked(trip); }
     catch { setErr("Booking failed. Nothing was charged."); }
     setBusy(false);
   };
@@ -121,8 +122,9 @@ function Plan({ state, setState, onBooked }) {
             const on = c.key === (it.chosen || "A");
             return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
               <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>🏨 {c.hotel}<br />✈️ {c.flight} · {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</div>
-              <div className="row">{on ? <span className="pill">Shown on the right</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
+              <div className="row">{on ? <span className="pill">Shown in the itinerary</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
           })}</div>}
+          {last?.action === "confirm_booking" && !busy && <input className="lead" value={lead} onChange={(e) => setLead(e.target.value)} placeholder="Lead traveller name" aria-label="Lead traveller name" />}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
           {busy && <Typing label={typeof busy === "string" ? `${busy} with suppliers` : "TripPilot is typing"} />}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}

@@ -2,6 +2,8 @@
 
 A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers the whole trip, from the first "where should we go?" to fixing a cancelled flight on the day.
 
+Live: https://trippilot-tripshield.vercel.app · Reviewing it? Start with [MENTORS.md](MENTORS.md), a 10-minute guided tour.
+
 ## Features
 
 **Plan and book**
@@ -58,10 +60,14 @@ DEMO_MODE=scripted npm run smoke  # the same checks with the rules backup only
 
 Bookings are kept in the browser (localStorage), so the demo needs no database. The ↺ button clears them.
 
+## Limits
+- Parties of up to 9 adults and 8 children, trips of 1 to 30 nights. Outside that, the agent says so and asks again.
+- Four destinations and 11 departure cities (sample inventory).
+
 ## Demo script (about 5 minutes)
 1. **Inspiration.** On Plan & book, type "Somewhere warm in May for a couple from Delhi, budget ₹2L". Point out the three destination cards with reasons and rough totals, then pick Singapore and answer "4 nights" when asked.
 2. **Compare.** Press Compare hotels on the hotel line. Show the price difference and cancellation policy, then swap to another hotel. Type "show me other flights" to open the same list for flights.
-3. **Re-check.** Open the site with `?recheck=price` (or `?recheck=soldout`) so the supplier change always happens. Type "Book it". The changed line shows the old price struck through, and the button reads "Accept ₹X and book". Press it.
+3. **Re-check.** Open the site with `?recheck=price` (or `?recheck=soldout`) so the supplier change always happens. Type "Book it". The changed line shows the old price struck through, and the button reads "Accept ₹X and book". Type a lead traveller name and press it.
 4. **My trips.** Tap "Move my flight a day later". It shows the fare difference, the tours that move or are refunded, and the airline's rule. Press Confirm. Then try "Add a tour on day 3" and "Change hotel dates". Press Download voucher on any booking.
 5. **Trip Shield.** Press Load demo data. The Mehta family (Dubai) shows At risk. Open it and press Review fix plan: three bookings are hit, and the minimum-cost plan is ₹1,020 against a worst case of ₹10,070. Approve, then show the timeline and the WhatsApp message.
 6. **More disruptions.** On the same trip, try a 15h delay (earlier flights appear), then "Traveller missed the flight", then "Flight cancelled" and press Simulate. Show the rebooking options with ground costs. Then pick "Tour cancelled by supplier" to show a similar tour against a refund.
