@@ -1,4 +1,5 @@
 import { chat, MODEL } from "../../../lib/llm.js";
+import { runEval } from "../../../lib/evalcases.js";
 export const maxDuration = 60;
 // Reports whether the AI model is reachable. Never returns the key.
 // ?list=1 lists available chat models; ?model=<id> tests a specific one.
@@ -12,6 +13,8 @@ export async function GET(req) {
     return Response.json((d.data || []).map((m) => m.id).filter((id) => /instruct|chat|llama|qwen|mistral|nemotron|gemma|deepseek|gpt-oss/i.test(id)));
   }
   const model = url.searchParams.get("model") || MODEL;
+  // ?eval=1 runs the hard-to-read messages in lib/evalcases.js against one model, with no fallback.
+  if (url.searchParams.get("eval")) return Response.json(await runEval(model));
   const hasKey = !!process.env.NVIDIA_API_KEY;
   if (!hasKey) return Response.json({ hasKey, model, ok: false, error: "NVIDIA_API_KEY not set" });
   const t0 = Date.now();

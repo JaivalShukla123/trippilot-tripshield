@@ -199,5 +199,18 @@ check(nT(b1.itinerary) > nT(b0.itinerary) && b1.itinerary.total <= 1000000, "A m
 const b2 = await runAgent({ message: "budget 2.5 lakh", prefs: b1.prefs, itinerary: b1.itinerary, history: [] });
 check(b2.itinerary.total <= 250000, "A lower budget trims the plan to fit");
 
+console.log("\n# Short answers to follow-up questions");
+for (const [text, a, c] of [["both adults", 2, 0], ["3 people", 3, undefined], ["three of us", 3, undefined], ["4 people with 2 kids", 2, 2], ["2 adults no kids", 2, 0], ["just me", 1, 0]])
+  check(parseText(text).adults === a && parseText(text).children === c, `"${text}" reads as ${a} adult(s)${c !== undefined ? `, ${c} children` : ""}`);
+const g0 = await converse(["Somewhere warm in March, budget 1L", "Let's do Goa", "from Pune", "4 nights"]);
+const askedWho = g0.prefs._asked;
+for (const ans of ["for 2", "both adults", "two"]) {
+  const g1 = await runAgent({ message: ans, prefs: g0.prefs, itinerary: null, history: [] });
+  check(g1.itinerary && g1.prefs.adults === 2 && g1.prefs.children === 0, `"${ans}" answers "how many people" (asked: ${askedWho}) and the plan is built`);
+}
+const n0 = await converse(["Goa in March from Pune, 2 adults, budget 1L"]);
+const n1 = await runAgent({ message: "about five", prefs: n0.prefs, itinerary: null, history: [] });
+check(n1.itinerary?.nights === 5, `"about five" answers "how many nights"`);
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);
