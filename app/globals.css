@@ -60,3 +60,4 @@ button:focus-visible,select:focus-visible,input:focus-visible,.trow:focus-visibl
 @media(max-width:600px){body{font-size:14px}.topin{gap:8px;padding:10px 12px}.brand small{display:none}.tabs{margin-left:0;width:100%;justify-content:space-between}.tab{padding:7px 10px;font-size:13px}.wrap{padding:12px}.card{padding:12px;border-radius:12px}.grid{gap:12px}.item{padding:8px}.item .c{font-size:13px}.ico{width:30px;height:30px;font-size:16px}.flightbar{gap:10px;padding:12px}.flightbar .big{font-size:18px}.opt{flex-wrap:wrap}.opt .cost{margin-left:auto}.trow{flex-wrap:wrap}.trow .btn{width:100%}.m{max-width:92%}.dests{grid-template-columns:1fr}.tot{font-size:14px}}
 .card h3{flex-wrap:wrap;white-space:nowrap}
 .card h3 select{white-space:normal;min-width:0;flex:1 1 200px}
+.dest.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}

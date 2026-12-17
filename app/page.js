@@ -117,6 +117,12 @@ function Plan({ state, setState, onBooked }) {
             <div key={o.code} className="dest pop"><div className="row"><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
               <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>{o.reason}</div>
               <button className="btn" onClick={() => send(`Let's do ${o.name}`)}>Plan {o.name}</button></div>))}</div>}
+          {it?.choices?.length === 2 && last?.role === "assistant" && !last.action && !busy && <div className="dests">{it.choices.map((c) => {
+            const on = c.key === (it.chosen || "A");
+            return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
+              <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>🏨 {c.hotel}<br />✈️ {c.flight} · {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</div>
+              <div className="row">{on ? <span className="pill">Shown on the right</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
+          })}</div>}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
           {busy && <Typing label={typeof busy === "string" ? `${busy} with suppliers` : "TripPilot is typing"} />}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
@@ -128,7 +134,7 @@ function Plan({ state, setState, onBooked }) {
           <button className="btn" disabled={busy}>Send</button></form>
       </div>
       <div className="card">
-        <h3>🗺️ Itinerary {it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
+        <h3>🗺️ Itinerary {it?.choices && <span className="pill">Option {it.chosen || "A"}</span>}{it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
         {!it ? <div className="empty">Your day-by-day plan with live prices will appear here.</div> : <>
           {opts && <Options opts={opts} busy={busy} onSwap={swap} onClose={() => setOpts(null)} />}
           <Items items={it.items} onCompare={(k) => openOptions(k)} />
@@ -199,7 +205,7 @@ function Trips({ trips, setTrips, go }) {
     </div>);
 }
 
-const EVENTS = [["delay", "Flight delayed"], ["cancel", "Flight cancelled"], ["tour", "Tour cancelled by supplier"]];
+const EVENTS = [["delay", "Flight delayed"], ["cancel", "Flight cancelled"], ["missed", "Traveller missed the flight"], ["tour", "Tour cancelled by supplier"]];
 
 const STATUS = { at_risk: ["At risk", "risk"], fixed: ["Fixed", "fixed"] };
 const statusOf = (t) => STATUS[t.shield?.status] || ["On track", "track"];
@@ -269,7 +275,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
     } catch { setErr("Couldn't build a fix plan just now. Nothing has been sent to suppliers. Try again."); }
     setBusy(false);
   };
-  const simulate = () => runPlan(kind === "delay" ? { kind, delayMins: delay } : kind === "cancel" ? { kind } : { kind, tourConf: tourConf || tours.find((t) => t.day > 0)?.confirmation || tours[0]?.confirmation });
+  const simulate = () => runPlan(kind === "delay" ? { kind, delayMins: delay } : kind === "cancel" || kind === "missed" ? { kind } : { kind, tourConf: tourConf || tours.find((t) => t.day > 0)?.confirmation || tours[0]?.confirmation });
   // Picking another flight changes every knock-on fix, so re-plan around it.
   const pick = (imp, o) => {
     if (result || busy) return;
@@ -292,17 +298,18 @@ function Console({ trips, setTrips, go, sel, onBack }) {
         {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><b>⚠️ {trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
         <div className="flightbar"><div><div style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")}</div></div>
           <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
-          <div style={{ textAlign: "right" }}>{plan?.flight?.cancelled ? "Cancelled · now" : "Arrives"}<br /><span className="big">{plan?.flight ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : arrives}</span></div></div>
+          <div style={{ textAlign: "right" }}>{plan?.flight?.cancelled ? "Cancelled · now" : plan?.flight?.missed ? "Missed · now" : plan?.flight?.switched ? "Switched · now" : "Arrives"}<br /><span className="big">{plan?.flight ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : arrives}</span></div></div>
         <div className="row" style={{ marginTop: 12 }}>
           <span className="mute">Demo control:</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value); reset(); }} aria-label="Disruption type">{EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          {kind === "delay" && <select value={delay} onChange={(e) => setDelay(+e.target.value)} aria-label="Delay">{[60, 120, 220, 300, 420].map((m) => <option key={m} value={m}>by {Math.floor(m / 60)}h {m % 60}m</option>)}</select>}
+          {kind === "delay" && <select value={delay} onChange={(e) => setDelay(+e.target.value)} aria-label="Delay">{[60, 120, 220, 300, 420, 600, 900, 1440].map((m) => <option key={m} value={m}>by {Math.floor(m / 60)}h{m % 60 ? ` ${m % 60}m` : ""}{m >= 360 ? " (long)" : ""}</option>)}</select>}
           {kind === "tour" && (tours.length ? <select value={tourConf || tours.find((t) => t.day > 0)?.confirmation || tours[0].confirmation} onChange={(e) => setTourConf(e.target.value)} aria-label="Tour">{tours.map((t) => <option key={t.confirmation} value={t.confirmation}>Day {t.day + 1}: {t.title.split(/,| with/)[0]}</option>)}</select> : <span className="mute">No tours on this trip</span>)}
           <button className="btn bad" onClick={simulate} disabled={busy || (kind === "tour" && !tours.length)}>Simulate</button></div>
         {err && <div className="errbox">{err}</div>}
         {plan && <>
           <p style={{ marginBottom: 0 }}><b>{plan.headline}. {plan.impacts.length} booking{plan.impacts.length === 1 ? "" : "s"} affected.</b> <span className="mute">The minimum-cost fix the supplier rules allow is picked for each. {plan.deadline}.</span></p>
           {plan.impacts.length === 0 && <div className="imp">Nothing breaks with this delay. The traveller just gets a heads-up.</div>}
+          {plan.event.kind === "delay" && plan.event.delayMins >= 360 && <div className="mute" style={{ fontSize: 13, marginTop: 6 }}>Over 6 hours, the airline must offer another flight or a refund (DGCA rules), so earlier flights are listed too.</div>}
           {plan.impacts.map((imp) => (
             <div className="imp risk pop" key={imp.itemId}>
               <div className="row"><b>{imp.title}</b><span className="st Missed">{imp.status}</span><span className="sp" /><span className="mute" style={{ fontSize: 13 }}>was {imp.was} → {imp.now}</span></div>

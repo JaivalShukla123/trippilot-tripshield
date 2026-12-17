@@ -9,7 +9,7 @@ export async function POST(req) {
   if (next.error) return Response.json({ error: next.error }, { status: 409 });
   const diff = next.total - itinerary.total;
   const item = next.items.find((i) => i.type === kind);
-  const name = kind === "hotel" ? item.title.split(",")[0] : item.title.split(" → ")[0].split(" ").slice(0, -1).join(" ");
+  const name = kind === "hotel" ? `${item.title.split(",")[0]} (${(item.title.match(/\((\d)★\)/) || [])[1] || "?"}★)` : item.title.split(" → ")[0].split(" ").slice(0, -1).join(" ");
   const budgetLine = next.overBudget ? `That's ${inr(next.total - next.budget)} over your budget.` : `${inr(next.budget - next.total)} of your budget is left.`;
   const reply = `Switched to ${name}. New total ${inr(next.total)} (${diff === 0 ? "same price" : `${inr(diff)} ${diff > 0 ? "more" : "less"}`}). ${budgetLine} Nothing is booked yet.`;
   const overrides = { ...(prefs.overrides || {}), [kind === "hotel" ? "hotelId" : "flightId"]: id };

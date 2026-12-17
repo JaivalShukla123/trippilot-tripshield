@@ -212,5 +212,31 @@ const n0 = await converse(["Goa in March from Pune, 2 adults, budget 1L"]);
 const n1 = await runAgent({ message: "about five", prefs: n0.prefs, itinerary: null, history: [] });
 check(n1.itinerary?.nights === 5, `"about five" answers "how many nights"`);
 
+console.log("\n# Two plan options, written as points");
+const o0 = await converse(["Goa long weekend from Pune, 3 nights in Mar, 2 adults, ₹60k"]);
+const oc = o0.itinerary.choices || [];
+check(oc.length === 2 && oc[0].hotelId !== oc[1].hotelId && oc.every((c) => c.total <= 60000), "Two options with different hotels, both within budget");
+check(/^• Hotel: .+\(\d★\)/m.test(o0.reply) && /^• Day 1 /m.test(o0.reply) && /^• Total: /m.test(o0.reply) && /Option B · \w+/.test(o0.reply), "The plan is written as points, with the hotel's star rating");
+const o1 = await runAgent({ message: "option B", prefs: o0.prefs, itinerary: o0.itinerary, history: [] });
+check(o1.itinerary.chosen === "B" && o1.itinerary.total === oc[1].total && o1.itinerary.items.find((i) => i.type === "hotel").refId === oc[1].hotelId, "\"Option B\" shows exactly the plan and price offered");
+const o2 = await runAgent({ message: "book option A", prefs: o1.prefs, itinerary: o1.itinerary, history: [] });
+check(o2.action === "recheck" && o2.itinerary.total === oc[0].total, "\"Book option A\" switches back and starts the price re-check");
+
+console.log("\n# Trip Shield: long delays and a missed flight");
+const { planEvent } = await import("../lib/shield.js");
+const demoMod = await import("../lib/demo.js");
+const dTrip = (await demoMod.demoTrips()).find((t) => t.destination === "Dubai");
+const sTrip = { ...dTrip, shield: undefined, items: dTrip.items.map((i) => ({ ...i, status: i.type === "flight" ? "Confirmed" : i.status })) };
+const long = planEvent(sTrip, { kind: "delay", delayMins: 900 });
+const lf = long.impacts.find((i) => i.type === "flight");
+check(lf && lf.options.some((o) => o.id === "keep") && lf.options.length > 1 && long.minCost === lf.options[0].cost, "A 15h delay offers staying put or an earlier flight, costed with ground fixes");
+const day = planEvent(sTrip, { kind: "delay", delayMins: 1440 });
+check(day.impacts.length > 0 && day.minCost <= day.worstCost, "A 24h delay is planned");
+const ms = planEvent(sTrip, { kind: "missed" });
+const mf = ms.impacts.find((i) => i.type === "flight");
+check(mf && mf.options.every((o) => o.cost > 0) && ms.impacts.some((i) => i.type === "return"), "Missed flight: paid rebooking options and the return flight protected");
+const msApplied = await applyPlan(sTrip, ms.event, {}, { useModel: false });
+check(msApplied.trip.items.find((i) => i.type === "flight").status === "Rebooked" && /missed/.test(msApplied.travellerMsg) && msApplied.total === ms.minCost, "Missed flight fix applies at the minimum cost");
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

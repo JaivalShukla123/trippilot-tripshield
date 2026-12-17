@@ -8,6 +8,7 @@ A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers
 - Four destinations (Dubai, Singapore, Bali, Goa) from 11 Indian cities, each with its own flights, hotels, transfers, tours and supplier rules.
 - Inspiration: a traveller who hasn't picked a place ("somewhere warm in May, ₹2L for two") gets two or three matching destinations, each with a one-line reason and a rough total. One tap picks a destination and builds the plan.
 - The traveller describes the trip in plain words. The agent asks for anything it still needs, then builds a day-by-day plan priced against the budget.
+- Two options to pick from: the best match, plus a cheaper "Saver" with a different hotel (or an "Upgrade" with a higher-star hotel when there's no real saving). The plan is written as short points (flight, hotel with its star rating, transfers, each day, total), and either option can be viewed or booked with one tap or by saying "book option B".
 - Edits in chat ("make it cheaper", "skip the safari", "add the Night Safari").
 - Compare and swap: every flight and hotel in the plan has a Compare link. It lists the other options with the price difference and the cancellation policy, and one tap swaps one in. Typing "show me other hotels" opens the same list.
 - Price re-check before booking: each supplier is asked again. About 1 time in 5 a price moves or a tour sells out. The changed lines are shown, and nothing is booked until the traveller accepts the new total.
@@ -21,8 +22,9 @@ A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers
 **Trip Shield (agent side)**
 - Dashboard of every trip with its status: on track, at risk, or fixed. "Load demo data" adds three sample trips.
 - Three kinds of disruption:
-  - **Flight delayed:** works out which pickups, hotel check-ins and tours the delay breaks.
+  - **Flight delayed:** from 1 hour to 24 hours. Works out which pickups, hotel check-ins and tours the delay breaks. Past 6 hours the airline must offer another flight (DGCA rules), so earlier flights are offered too, each costed with its knock-on fixes.
   - **Flight cancelled:** rebooks the next flight on the same route and re-plans the day around the new arrival.
+  - **Traveller missed the flight:** the airline's next flight for its change fee, or a new seat on another airline, plus a free fix that stops the airline cancelling the return after a no-show.
   - **Tour cancelled by supplier:** offers a similar tour or a full refund.
 - Every fix is the minimum-cost option the supplier rules allow. The agent can change any option, and nothing goes out until they approve. Changes go out by supplier API first, then by template message, then to the ops desk. The traveller gets a WhatsApp-style update.
 
@@ -62,7 +64,7 @@ Bookings are kept in the browser (localStorage), so the demo needs no database. 
 3. **Re-check.** Open the site with `?recheck=price` (or `?recheck=soldout`) so the supplier change always happens. Type "Book it". The changed line shows the old price struck through, and the button reads "Accept ₹X and book". Press it.
 4. **My trips.** Tap "Move my flight a day later". It shows the fare difference, the tours that move or are refunded, and the airline's rule. Press Confirm. Then try "Add a tour on day 3" and "Change hotel dates". Press Download voucher on any booking.
 5. **Trip Shield.** Press Load demo data. The Mehta family (Dubai) shows At risk. Open it and press Review fix plan: three bookings are hit, and the minimum-cost plan is ₹1,020 against a worst case of ₹10,070. Approve, then show the timeline and the WhatsApp message.
-6. **More disruptions.** On the same trip, pick "Flight cancelled" and press Simulate. Show the rebooking options with ground costs. Then pick "Tour cancelled by supplier" to show a similar tour against a refund.
+6. **More disruptions.** On the same trip, try a 15h delay (earlier flights appear), then "Traveller missed the flight", then "Flight cancelled" and press Simulate. Show the rebooking options with ground costs. Then pick "Tour cancelled by supplier" to show a similar tour against a refund.
 
 ## Checking the AI connection
 - `/api/health` shows whether the key is set and whether the model answered. It never shows the key.
