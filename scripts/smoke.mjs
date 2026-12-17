@@ -221,6 +221,9 @@ const o1 = await runAgent({ message: "option B", prefs: o0.prefs, itinerary: o0.
 check(o1.itinerary.chosen === "B" && o1.itinerary.total === oc[1].total && o1.itinerary.items.find((i) => i.type === "hotel").refId === oc[1].hotelId, "\"Option B\" shows exactly the plan and price offered");
 const o2 = await runAgent({ message: "book option A", prefs: o1.prefs, itinerary: o1.itinerary, history: [] });
 check(o2.action === "recheck" && o2.itinerary.total === oc[0].total, "\"Book option A\" switches back and starts the price re-check");
+const cheapKey = [...oc].sort((x, y) => x.total - y.total)[0];
+const o3 = await runAgent({ message: "lets book the cheaper one", prefs: o0.prefs, itinerary: o0.itinerary, history: [] });
+check(o3.action === "recheck" && o3.itinerary.total === cheapKey.total, "\"Book the cheaper one\" books the cheaper option, not the one on screen");
 
 console.log("\n# Trip Shield: long delays and a missed flight");
 const { planEvent } = await import("../lib/shield.js");
