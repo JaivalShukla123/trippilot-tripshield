@@ -32,7 +32,7 @@ A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
-| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `nvidia/nemotron-3.5-lightning-30b-a3b`; change it with `NVIDIA_MODEL`) |
+| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `nvidia/nemotron-3-ultra-550b-a55b`, falling back to `nvidia/nemotron-3.5-lightning-30b-a3b`; change them with `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODEL`). The model reads the whole conversation, so short answers like "for 2" or "both adults" work, and it must quote the traveller's words for every fact it extracts |
 | Itinerary building, budget fitting, destination ranking, pricing, fees and refunds | Real code (`lib/planner.js`, `lib/inspire.js`, `lib/modify.js`, `lib/trips.js`) |
 | Disruption impact and minimum-cost repair planning | Real code (`lib/shield.js`) |
 | Flights, hotels, transfers, tours, supplier rules | Sample TBO-style inventory (`lib/data.js`) |
@@ -68,6 +68,7 @@ Bookings are kept in the browser (localStorage), so the demo needs no database. 
 - `/api/health` shows whether the key is set and whether the model answered. It never shows the key.
 - `/api/health?list=1` lists the models NVIDIA serves now, for when a model is retired.
 - `/api/health?version=1` returns the deployed commit.
+- `/api/health?eval=1&model=<id>` runs ten hard-to-read messages (Hinglish, typos, "60k per person", "me, my wife and my parents") against one model, to compare models before switching.
 
 ## Structure
 - `app/page.js`: the three screens (Plan & book, My trips, Trip Shield)
