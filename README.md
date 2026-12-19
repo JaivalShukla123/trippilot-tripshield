@@ -2,7 +2,7 @@
 
 A virtual travel agent copilot for TBO (VoyageHack 4.0, Team Winners). It covers the whole trip, from the first "where should we go?" to fixing a cancelled flight on the day.
 
-Live: https://trippilot-tripshield.vercel.app · Reviewing it? Start with [MENTORS.md](MENTORS.md), a 10-minute guided tour.
+Live: https://trippilot-tripshield.vercel.app · New here? Start with [GUIDE.md](GUIDE.md), a 10-minute tour.
 
 ## Features
 
