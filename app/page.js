@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { TOURS } from "../lib/data.js";
+import { TOURS, ORIGINS, CITIES, DEST_INFO } from "../lib/data.js";
 import { PHOTOS } from "../lib/photos.js";
 
 // Filled icons on a 24px grid (Material Icons, Apache 2.0). Each kind has its own colour and a light tint behind it.
@@ -126,9 +126,52 @@ function Items({ items, showStatus, onCompare, onVoucher }) {
     </div>));
 }
 
+// Trip setup sheet: opened from a destination tile. Nothing is sent until "Plan this trip" is pressed,
+// and then it goes to the agent as an ordinary message, so prices and checks stay in code.
+const DESTS = [["DXB", "Dubai"], ["SIN", "Singapore"], ["DPS", "Bali"], ["GOI", "Goa"], ["", "Suggest for me"]];
+const LIKES = [["food", "Food", "heart"], ["adventure", "Adventure", "sun"], ["beach", "Beaches", "beach"], ["shopping", "Shopping", "bag"], ["culture", "Culture", "city"], ["luxury", "Luxury", "spark"], ["romantic", "Honeymoon", "heart"]];
+const BUDGETS = [50000, 100000, 200000, 300000, 500000];
+const isoIn = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
+const longDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const lakh = (n) => n >= 100000 ? `₹${+(n / 100000).toFixed(2)}L` : `₹${Math.round(n / 1000)}k`;
+function Stepper({ label, value, set, min, max, hint }) {
+  return <div className="stepper"><div><b>{label}</b>{hint && <small>{hint}</small>}</div>
+    <div className="steps"><button type="button" onClick={() => set(Math.max(min, value - 1))} disabled={value <= min} aria-label={`Fewer ${label.toLowerCase()}`}>−</button><span aria-live="polite">{value}</span><button type="button" onClick={() => set(Math.min(max, value + 1))} disabled={value >= max} aria-label={`More ${label.toLowerCase()}`}>+</button></div></div>;
+}
+function TripSetup({ dest: start, onClose, onPlan }) {
+  const [dest, setDest] = useState(start); const [from, setFrom] = useState("BOM"); const [date, setDate] = useState(isoIn(45));
+  const [nights, setNights] = useState(Math.max(4, DEST_INFO[start]?.minNights || 0)); const [adults, setAdults] = useState(2); const [kids, setKids] = useState(0);
+  const [budget, setBudget] = useState(200000); const [likes, setLikes] = useState([]);
+  useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+  const name = DESTS.find(([c]) => c === dest)?.[1];
+  const ok = date >= isoIn(1) && budget >= 10000;
+  const people = `${adults} adult${adults === 1 ? "" : "s"}${kids ? ` and ${kids} ${kids === 1 ? "child" : "children"}` : ""}`;
+  const msg = `${dest ? `${nights} nights in ${name}` : `Somewhere warm for ${nights} nights`} from ${CITIES[from].name}, starting ${longDate(date)}, ${people}, up to ₹${budget.toLocaleString("en-IN")}.${likes.length ? ` We like ${likes.join(" and ")}.` : ""}`;
+  return (
+    <div className="sheetbg" onClick={onClose}><div className="sheet pop" role="dialog" aria-modal="true" aria-label="Set up your trip" onClick={(e) => e.stopPropagation()}>
+      <div className="sheethead"><Photo k={dest || "TO-NPD"} cls="sheetphoto" /><div className="sheettitle"><small>Set up your trip</small><b>{dest ? name : "Somewhere warm"}</b>{dest && <span>{DEST_INFO[dest]?.blurb}</span>}</div><button className="x sheetx" onClick={onClose} aria-label="Close">×</button></div>
+      <div className="sheetbody">
+        <div className="field"><label>Destination</label><div className="seg">{DESTS.map(([c, l]) => <button type="button" key={l} className={c === dest ? "on" : ""} onClick={() => setDest(c)}>{l}</button>)}</div></div>
+        <div className="two">
+          <div className="field"><label htmlFor="ts-from">Flying from</label><select id="ts-from" value={from} onChange={(e) => setFrom(e.target.value)}>{ORIGINS.map((c) => <option key={c} value={c}>{CITIES[c].name}</option>)}</select></div>
+          <div className="field"><label htmlFor="ts-date">Start date</label><input id="ts-date" type="date" value={date} min={isoIn(1)} onChange={(e) => setDate(e.target.value)} /></div>
+        </div>
+        <div className="field box"><Stepper label="Nights" value={nights} set={setNights} min={1} max={30} hint={`Back ${longDate(new Date(Date.parse(date + "T00:00:00Z") + nights * 864e5).toISOString().slice(0, 10))}`} />
+          <Stepper label="Adults" value={adults} set={setAdults} min={1} max={9} hint="12 years and over" />
+          <Stepper label="Children" value={kids} set={setKids} min={0} max={6} hint="Under 12" /></div>
+        <div className="field"><label htmlFor="ts-budget">Total budget for everyone</label>
+          <div className="money"><span>₹</span><input id="ts-budget" inputMode="numeric" value={budget ? budget.toLocaleString("en-IN") : ""} onChange={(e) => setBudget(+e.target.value.replace(/\D/g, "") || 0)} /></div>
+          <div className="seg small">{BUDGETS.map((b) => <button type="button" key={b} className={b === budget ? "on" : ""} onClick={() => setBudget(b)}>{lakh(b)}</button>)}</div></div>
+        <div className="field"><label>What do you enjoy? <small>Optional</small></label><div className="chips">{LIKES.map(([k, l, ic]) => { const on = likes.includes(k); return <button type="button" key={k} className={"chip" + (on ? " on" : "")} aria-pressed={on} onClick={() => setLikes(on ? likes.filter((x) => x !== k) : [...likes, k])}><Icon k={ic} size={16} />{l}</button>; })}</div></div>
+      </div>
+      <div className="sheetfoot"><div className="sum"><b>{dest ? name : "Destination ideas"}, {nights} night{nights === 1 ? "" : "s"}</b><span>{people}, from {CITIES[from].name}, {lakh(budget)} budget</span></div>
+        <button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn" disabled={!ok} onClick={() => onPlan(msg)}>{dest ? "Plan this trip" : "Suggest places"}</button></div>
+    </div></div>);
+}
+
 function Plan({ state, setState, onBooked }) {
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  const [opts, setOpts] = useState(null);
+  const [opts, setOpts] = useState(null); const [setup, setSetup] = useState(null);
   const end = useRef(null);
   const openOptions = async (kind, itinerary = state.itinerary) => {
     if (!itinerary) return;
@@ -178,7 +221,6 @@ function Plan({ state, setState, onBooked }) {
     setBusy(false);
   };
   const it = state.itinerary; const last = state.messages[state.messages.length - 1];
-  const starters = ["Somewhere warm in Feb for 4 days, ₹1.5L", "5 nights in Dubai in Feb, family of 4 from Mumbai, budget ₹3L","Singapore with the kids, 4 nights from Chennai in May, 2 adults 2 kids, ₹3.5L", "Honeymoon in Bali, 5 nights from Delhi in June, ₹3 lakh, love food", "Goa long weekend from Pune, 3 nights in Dec, 2 adults, ₹60k"];
   const short = (n) => n.split(/,| with| and /)[0];
   const planTours = it ? it.items.filter((i) => i.type === "tour").map((i) => i.refId) : [];
   const firstTour = TOURS.find((t) => t.id === planTours[0]);
@@ -186,11 +228,13 @@ function Plan({ state, setState, onBooked }) {
   const editChips = ["Make it cheaper", firstTour && `Skip the ${short(firstTour.name)}`, extraTour && `Add ${short(extraTour.name)}`, "Show me other hotels", "Book it"].filter(Boolean);
   return (
     <div className="grid">
+      {setup && <TripSetup dest={setup.dest} onClose={() => setSetup(null)} onPlan={(m) => { setSetup(null); send(m); }} />}
       <div className="card chat">
         <h3><Tile k="spark" cls="hico" />Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
         <div className="msgs" role="log" aria-live="polite">
           {state.messages.length === 0 && <div className="empty start">Tell me where, when, who and your budget. I'll ask for anything missing.
-            <div className="starters">{starters.map((s, n) => { const [img, name] = [["TO-NPD", "Somewhere warm"], ["DXB", "Dubai"], ["SIN", "Singapore"], ["DPS", "Bali"], ["GOI", "Goa"]][n]; return <button key={s} className="starter" onClick={() => send(s)}><span className="sph"><Photo k={img} cls="sphoto" /><b>{name}</b></span><span className="stxt">{s}</span></button>; })}</div></div>}
+            <div className="starters">{[["", "TO-NPD", "Somewhere warm", "Let TripPilot suggest places"], ...DESTS.slice(0, 4).map(([c, l]) => [c, c, l, DEST_INFO[c]?.blurb])].map(([code, img, name, sub]) => <button key={name} className="starter" onClick={() => setSetup({ dest: code })}><span className="sph"><Photo k={img} cls="sphoto" /><b>{name}</b></span><span className="stxt">{sub}</span></button>)}</div>
+            <div className="mute" style={{ fontSize: 13, fontWeight: 400, marginTop: 12 }}>Pick a place to choose dates, travellers and budget, or type your request below.</div></div>}
           {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action === "pick_destination" && last.options?.length > 0 && !busy && <div className="dests">{last.options.map((o) => (
             <div key={o.code} className="dest pop"><div className="row"><Tile k="beach" size={18} cls="dico" /><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
