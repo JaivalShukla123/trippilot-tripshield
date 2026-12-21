@@ -1,8 +1,86 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { TOURS } from "../lib/data.js";
+import { PHOTOS } from "../lib/photos.js";
 
-const ICON = { flight: "✈️", hotel: "🏨", transfer: "🚐", tour: "🎟️" };
+// Filled icons on a 24px grid (Material Icons, Apache 2.0). Each kind has its own colour and a light tint behind it.
+const PATHS = {
+  flight: "M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z",
+  hotel: "M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z",
+  transfer: "M17 5H3c-1.1 0-2 .89-2 2v9h2c0 1.65 1.34 3 3 3s3-1.35 3-3h5.5c0 1.65 1.34 3 3 3s3-1.35 3-3H23v-5l-6-6zM3 11V7h4v4H3zm3 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM13 11H9V7h4v4zm4.5 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM15 11V7h1l4 4h-5z",
+  tour: "M20 12c0-1.1.9-2 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-1.99.9-1.99 2v4c1.1 0 1.99.9 1.99 2s-.89 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2zm-4.42 4.8L12 14.5l-3.58 2.3 1.08-4.12-3.29-2.69 4.24-.25L12 5.8l1.54 3.95 4.24.25-3.29 2.69 1.09 4.11z",
+  shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z",
+  bag: "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z",
+  spark: "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
+  map: "M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z",
+  chat: "M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z",
+  log: "M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z",
+  send: "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z",
+  sun: "M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z",
+  city: "M15 11V5l-3-3-3 3v2H3v14h18V11h-6zm-8 8H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm6 8h-2v-2h2v2zm0-4h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm6 12h-2v-2h2v2zm0-4h-2v-2h2v2z",
+  people: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
+  heart: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+  beach: "M13.127 14.56l1.43-1.43 6.44 6.443L19.57 21zm4.293-5.73l2.86-2.86c-3.95-3.95-10.35-3.96-14.3-.02 3.93-1.3 8.31-.25 11.44 2.88zM5.95 5.98c-3.94 3.95-3.930 10.35.02 14.3l2.86-2.86C5.7 14.29 4.65 9.91 5.950 5.98zm.02-.02l-.01.01c-.38 3.01 1.17 6.88 4.3 10.02l5.73-5.73c-3.13-3.13-7.01-4.68-10.02-4.3z",
+  wallet: "M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z",
+  minus: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z",
+  plus: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z",
+  check: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+  clock: "M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z",
+  calendar: "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
+  cancel: "M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z",
+  warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
+  download: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
+  moon: "M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z",
+  swap: "M9.01 14H2v2h7.01v3L13 15l-3.99-4v3zm5.98-1v-3H22V8h-7.01V5L11 9l3.99 4z",
+  reset: "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+};
+// [icon colour, tint behind it]
+const TONE = {
+  flight: ["#0a7cff", "#e3f0ff"], hotel: ["#7b5cff", "#eee9ff"], transfer: ["#ff7a00", "#fff0e0"], tour: ["#f0457a", "#ffe6ee"],
+  shield: ["#0a7cff", "#e3f0ff"], bag: ["#c2671a", "#fdeedd"], spark: ["#7b5cff", "#eee9ff"], map: ["#12a36b", "#ddf6ea"],
+  chat: ["#0a7cff", "#e3f0ff"], log: ["#5b6b82", "#eef1f6"], send: ["#12a36b", "#ddf6ea"], sun: ["#ff9f00", "#fff3d6"],
+  city: ["#0a7cff", "#e3f0ff"], people: ["#f0457a", "#ffe6ee"], heart: ["#e5484d", "#ffe5e6"], beach: ["#00a8b5", "#dcf6f7"],
+  wallet: ["#12a36b", "#ddf6ea"], minus: ["#e5484d", "#ffe5e6"], plus: ["#12a36b", "#ddf6ea"], check: ["#12a36b", "#ddf6ea"],
+  clock: ["#ff7a00", "#fff0e0"], calendar: ["#7b5cff", "#eee9ff"], cancel: ["#e5484d", "#ffe5e6"], warn: ["#e5484d", "#ffe5e6"],
+  download: ["#0a7cff", "#e3f0ff"], moon: ["#5a4fcf", "#ebe9ff"], swap: ["#c76a00", "#fff1dc"], reset: ["#5b6b82", "#eef1f6"],
+};
+const Icon = ({ k, size = 20, c }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={c || TONE[k]?.[0] || "currentColor"} aria-hidden="true"><path d={PATHS[k]} /></svg>;
+const Tile = ({ k, size = 20, cls = "ico" }) => <span className={cls} style={{ background: TONE[k]?.[1] }}><Icon k={k} size={size} /></span>;
+// Picks an icon for a suggested reply from its words.
+const chipIcon = (s) => /cheaper/i.test(s) ? "wallet" : /^skip|^cancel/i.test(s) ? "minus" : /^add/i.test(s) ? "plus" : /hotel/i.test(s) ? "hotel" : /^book|^yes/i.test(s) ? "check" : /flight/i.test(s) ? "flight" : /pickup|time/i.test(s) ? "clock" : /tour|activit/i.test(s) ? "tour" : /date|day/i.test(s) ? "calendar" : "chat";
+// Photos come from Wikimedia Commons (lib/photos.js, credits on /credits). A photo that fails to load just hides itself.
+const CODE = { Dubai: "DXB", Singapore: "SIN", Bali: "DPS", Goa: "GOI" };
+const AIR = { EK: "FL-EK", "6E": "FL-6E", AI: "FL-AI", IX: "FL-AI", SQ: "FL-SQ", TR: "FL-TR" };
+const photoOf = (i) => i.type === "flight" ? AIR[(i.flightNo || i.title).match(/\b(EK|6E|AI|IX|SQ|TR)\b/)?.[1]] || "FL-EK" : i.type === "transfer" ? "TR-VAN" : i.refId;
+const Photo = ({ k, cls = "thumb", alt = "" }) => PHOTOS[k] ? <img className={cls} src={PHOTOS[k][0]} referrerPolicy="no-referrer" alt={alt} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : null;
+const destCode = (t) => t.destinationCode || CODE[t.destination];
+// A small drawn route map: origin pin, curved dashed path, plane, destination pin.
+function RouteMap({ from, to, late }) {
+  return <svg className="rmap" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="160" height="90" rx="12" fill="#eaf3ff" />
+    <path d="M-5 70 Q30 52 52 64 T110 58 T170 40 V95 H-5Z" fill="#dcebd8" opacity=".9" /><path d="M20 -5 Q40 18 72 14 T130 22 L170 8 V-5Z" fill="#dcebd8" opacity=".7" />
+    <path d="M28 64 Q80 6 132 34" fill="none" stroke={late ? "#e5484d" : "#0a7cff"} strokeWidth="2.5" strokeDasharray="5 5" strokeLinecap="round" />
+    <circle cx="28" cy="64" r="6" fill="#fff" stroke="#0a7cff" strokeWidth="3" /><circle cx="132" cy="34" r="7" fill={late ? "#e5484d" : "#0a7cff"} /><circle cx="132" cy="34" r="2.5" fill="#fff" />
+    <g transform="translate(80 27) rotate(70) scale(.75) translate(-12 -12)"><path fill={late ? "#e5484d" : "#0a7cff"} d={PATHS.flight} /></g>
+    <text x="28" y="82" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1b1f2a">{from}</text><text x="132" y="54" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1b1f2a">{to}</text>
+  </svg>;
+}
+// Analog clock showing the new arrival time, with the delay drawn as a red arc from the old time.
+function Clock({ from, to }) {
+  const ang = (t) => { const [h, m] = (t || "0:0").split(":").map(Number); return ((h % 12) + m / 60) * 30; };
+  const pt = (a, rad) => [50 + rad * Math.sin(a * Math.PI / 180), 50 - rad * Math.cos(a * Math.PI / 180)];
+  const a0 = ang(from), a1 = ang(to); const sweep = ((a1 - a0) + 360) % 360; const [x0, y0] = pt(a0, 42), [x1, y1] = pt(a1, 42);
+  const [hx, hy] = pt(a1, 24); const mm = +(to || "0:0").split(":")[1]; const [mx, my] = pt(mm * 6, 34);
+  return <svg className="clock" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="#fff" stroke="#ffd2d2" strokeWidth="3" />
+    {Array.from({ length: 12 }, (_, n) => { const [a, b] = pt(n * 30, 40), [c, d] = pt(n * 30, 44); return <line key={n} x1={a} y1={b} x2={c} y2={d} stroke="#9aa3b5" strokeWidth={n % 3 ? 1.5 : 3} />; })}
+    {from && <path d={`M${x0} ${y0} A42 42 0 ${sweep > 180 ? 1 : 0} 1 ${x1} ${y1}`} fill="none" stroke="#e5484d" strokeWidth="6" strokeLinecap="round" opacity=".85" />}
+    <line x1="50" y1="50" x2={hx} y2={hy} stroke="#1b1f2a" strokeWidth="4" strokeLinecap="round" /><line x1="50" y1="50" x2={mx} y2={my} stroke="#1b1f2a" strokeWidth="2.5" strokeLinecap="round" />
+    <circle cx="50" cy="50" r="4" fill="#e5484d" />
+  </svg>;
+}
+const Chip = ({ s, onClick }) => <button className="chip" onClick={onClick}><Icon k={chipIcon(s)} size={16} />{s}</button>;
+const dayDate = (iso) => { const d = new Date(iso + "T00:00:00Z"); return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); };
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 const post = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("Request failed"); return r.json(); };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -34,15 +112,16 @@ function Options({ opts, onSwap, onClose, busy }) {
 function Items({ items, showStatus, onCompare, onVoucher }) {
   const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
   return days.map((d) => (
-    <div className="day" key={d}><h4>Day {d + 1} · {items.find((i) => i.day === d).date}</h4>
+    <div className="day" key={d}><h4><span>Day {d + 1}</span>{dayDate(items.find((i) => i.day === d).date)}</h4>
       {items.filter((i) => i.day === d).map((i, k) => (
-        <div className="item pop" key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
-          <div className="ico">{ICON[i.type]}</div>
-          <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
+        <div className={"item " + i.type} key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
+          <Tile k={i.type} />
+          <div className="card2"><div className="body"><div className="t"><span className="time">{i.time}</span>{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
             {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}
-            {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}>⬇ Download voucher</button>}</div>
+            {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}><Icon k="download" size={15} />Download voucher</button>}</div>
           <div className="c">{i.was !== undefined && i.was !== i.cost && <s className="mute" style={{ fontWeight: 400, marginRight: 6 }}>{inr(i.was)}</s>}{inr(i.cost)}</div>
+          <Photo k={photoOf(i)} /></div>
         </div>))}
     </div>));
 }
@@ -108,19 +187,19 @@ function Plan({ state, setState, onBooked }) {
   return (
     <div className="grid">
       <div className="card chat">
-        <h3>💬 Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
+        <h3><Tile k="spark" cls="hico" />Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
         <div className="msgs" role="log" aria-live="polite">
-          {state.messages.length === 0 && <div className="empty">Tell me where, when, who and your budget. I'll ask for anything missing.
-            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
+          {state.messages.length === 0 && <div className="empty start">Tell me where, when, who and your budget. I'll ask for anything missing.
+            <div className="starters">{starters.map((s, n) => { const [img, name] = [["TO-NPD", "Somewhere warm"], ["DXB", "Dubai"], ["SIN", "Singapore"], ["DPS", "Bali"], ["GOI", "Goa"]][n]; return <button key={s} className="starter" onClick={() => send(s)}><span className="sph"><Photo k={img} cls="sphoto" /><b>{name}</b></span><span className="stxt">{s}</span></button>; })}</div></div>}
           {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action === "pick_destination" && last.options?.length > 0 && !busy && <div className="dests">{last.options.map((o) => (
-            <div key={o.code} className="dest pop"><div className="row"><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
+            <div key={o.code} className="dest pop"><div className="row"><Tile k="beach" size={18} cls="dico" /><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
               <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>{o.reason}</div>
               <button className="btn" onClick={() => send(`Let's do ${o.name}`)}>Plan {o.name}</button></div>))}</div>}
           {it?.choices?.length === 2 && last?.role === "assistant" && !last.action && !busy && <div className="dests">{it.choices.map((c) => {
             const on = c.key === (it.chosen || "A");
-            return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
-              <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>🏨 {c.hotel}<br />✈️ {c.flight} · {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</div>
+            return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><Tile k={c.key === "A" ? "spark" : "wallet"} size={18} cls="dico" /><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
+              <div className="mute choice" style={{ fontSize: 13, margin: "4px 0 8px" }}><span><Icon k="hotel" size={15} />{c.hotel}</span><span><Icon k="flight" size={15} />{c.flight}, {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</span></div>
               <div className="row">{on ? <span className="pill">Shown on the right</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
           })}</div>}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
@@ -128,19 +207,22 @@ function Plan({ state, setState, onBooked }) {
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
           <div ref={end} />
         </div>
-        {it && <div className="chips">{editChips.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div>}
+        {it && <div className="chips">{editChips.map((s) => <Chip key={s} s={s} onClick={() => send(s)} />)}</div>}
         <form className="inrow" onSubmit={(e) => { e.preventDefault(); send(text); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 4 nights in Singapore in May, family of 4…" />
           <button className="btn" disabled={busy}>Send</button></form>
       </div>
-      <div className="card">
-        <h3>🗺️ Itinerary {it?.choices && <span className="pill">Option {it.chosen || "A"}</span>}{it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
-        {!it ? <div className="empty">Your day-by-day plan with live prices will appear here.</div> : <>
+      <div className="card ticket">
+        {!it ? <div className="hero"><div className="collage"><Photo k="DXB" cls="c1" /><Photo k="DPS" cls="c2" /><Photo k="SIN" cls="c3" /><Photo k="GOI" cls="c4" /></div>
+          <div className="herotxt"><b>Where will TripPilot take you?</b><span>Tell me a destination, dates, who's travelling and a budget. Your day-by-day plan with live prices appears here.</span></div></div> : <>
+          <div className="route"><Photo k={it.destinationCode} cls="banner" /><div className="ends"><span>{it.origin}</span><i aria-hidden="true"><Icon k="flight" size={22} /></i><span>{it.destination}</span></div>
+            <div className="meta">{it.choices && <span className="pill">Option {it.chosen || "A"}</span>}<span><Icon k="moon" size={16} />{it.nights} nights</span><span><Icon k="people" size={16} />{it.adults + it.children} travellers</span><span><Icon k="calendar" size={16} />{dayDate(it.items[0]?.date)}</span></div></div>
           {opts && <Options opts={opts} busy={busy} onSwap={swap} onClose={() => setOpts(null)} />}
           <Items items={it.items} onCompare={(k) => openOptions(k)} />
-          <div className="tot"><span>Total for everyone</span><span>{inr(it.total)}</span></div>
+          <div className="tot stub"><span>Total for everyone<small><Icon k="shield" size={14} c="#9fc7ff" />Protected by Trip Shield</small></span><span>{inr(it.total)}</span></div>
           <div className="row mute" style={{ marginTop: 6, fontSize: 13 }}><span>Budget {inr(it.budget)}</span><span className="sp" /><span style={{ color: it.overBudget ? "var(--bad)" : "var(--ok)", fontWeight: 600 }}>{it.overBudget ? `${inr(it.total - it.budget)} over` : `${inr(it.budget - it.total)} left`}</span></div>
-          <div className="bar"><i style={{ width: Math.min(100, (it.total / it.budget) * 100) + "%", background: it.overBudget ? "var(--bad)" : "var(--blue)" }} /></div>
+          <div className="bar seg">{["flight", "hotel", "transfer", "tour"].map((t) => { const sum = it.items.filter((i) => i.type === t).reduce((a, i) => a + (i.cost || 0), 0); return sum ? <i key={t} title={`${t}: ${inr(sum)}`} style={{ width: (sum / Math.max(it.total, it.budget)) * 100 + "%", background: it.overBudget ? "var(--bad)" : TONE[t][0] }} /> : null; })}</div>
+          <div className="legend">{[["flight", "Flights"], ["hotel", "Hotel"], ["transfer", "Transfers"], ["tour", "Activities"]].map(([t, l]) => { const sum = it.items.filter((i) => i.type === t).reduce((a, i) => a + (i.cost || 0), 0); return sum ? <span key={t}><i style={{ background: TONE[t][0] }} />{l} {inr(sum)}</span> : null; })}</div>
         </>}
       </div>
     </div>);
@@ -183,20 +265,20 @@ function Trips({ trips, setTrips, go }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
+        <h3><Tile k="bag" cls="hico" />My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
         <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
         <Items items={trip.items} showStatus onVoucher={voucher} />
-        <h3 style={{ marginTop: 16 }}>🧾 Activity log</h3>
-        <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString()}</span><br />{l.text}</div>)}</div>
+        <h3 style={{ marginTop: 20 }}><Tile k="log" cls="hico" />Activity log</h3>
+        <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span><br />{l.text}</div>)}</div>
       </div>
       <div className="card chat">
-        <h3>🙋 Ask about this booking</h3>
+        <h3><Tile k="chat" cls="hico" />Ask about this booking</h3>
         <div className="msgs" role="log" aria-live="polite">
-          {chat.length === 0 && <div className="empty">Ask anything about the trip, get vouchers, or change and cancel bookings.
-            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
+          {chat.length === 0 && <div className="empty start">Ask anything about the trip, get vouchers, or change and cancel bookings.
+            <div className="chips">{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <Chip key={s} s={s} onClick={() => ask(s)} />)}</div></div>}
           {chat.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action?.type === "modify" && !busy && <div className="row"><button className="btn ok" onClick={() => doModify(last.action)}>{last.action.delta > 0 ? `Yes, change it (+${inr(last.action.delta)})` : "Yes, make the change"}</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left the booking as it is." }])}>Keep as is</button></div>}
-          {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>}
+          {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <Chip key={s} s={s} onClick={() => ask(s)} />)}</div>}
           {last?.action?.type === "cancel" && !busy && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
           {busy && <Typing label="Checking your booking" />}
         </div>
@@ -211,6 +293,11 @@ const STATUS = { at_risk: ["At risk", "risk"], fixed: ["Fixed", "fixed"] };
 const statusOf = (t) => STATUS[t.shield?.status] || ["On track", "track"];
 const shortDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+// Split-flap characters, like an airport departures board. Each tile flips once when its text changes.
+function Flaps({ text = "", late }) {
+  return <span className={"flaps" + (late ? " late" : "")} aria-label={text}>{String(text).split("").map((ch, i) => <b key={i + ch} aria-hidden="true" style={{ animationDelay: i * 45 + "ms" }}>{ch === " " ? "\u00a0" : ch}</b>)}</span>;
+}
+
 function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
   const [now, setNow] = useState(null);
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
@@ -219,13 +306,13 @@ function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
   const rows = trips.map((t, i) => ({ t, i })).sort((a, b) => order[statusOf(a.t)[1]] - order[statusOf(b.t)[1]] || a.t.startDate.localeCompare(b.t.startDate));
   return (
     <div className="card">
-      <h3>🛡️ Trip Shield · all trips <span className="sp" />{now && <span className="live"><i />Live · last scan {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}</h3>
+      <h3><Tile k="shield" cls="hico" />Trip Shield, all trips <span className="sp" />{now && <span className="live"><i />Live · last scan {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}</h3>
       <p className="mute" style={{ marginTop: 0 }}>Trip Shield watches every flight, transfer, hotel and tour on booked trips and plans the minimum-cost fix when something breaks. Nothing is sent to suppliers until you approve.</p>
       <div className="tiles">
-        <div className="tile"><b>{trips.length}</b><span>Trips watched</span></div>
-        <div className="tile risk"><b>{count("risk")}</b><span>At risk</span></div>
-        <div className="tile fixed"><b>{count("fixed")}</b><span>Fixed</span></div>
-        <div className="tile track"><b>{count("track")}</b><span>On track</span></div>
+        <div className="tile all"><Tile k="shield" size={22} cls="tico" /><b>{trips.length}</b><span>Trips watched</span></div>
+        <div className="tile risk"><Tile k="warn" size={22} cls="tico" /><b>{count("risk")}</b><span>At risk</span></div>
+        <div className="tile fixed"><Tile k="swap" size={22} cls="tico" /><b>{count("fixed")}</b><span>Fixed</span></div>
+        <div className="tile track"><Tile k="check" size={22} cls="tico" /><b>{count("track")}</b><span>On track</span></div>
       </div>
       {err && <div className="errbox">{err}</div>}
       {trips.length === 0 ? <div className="empty">No booked trips yet. Load three sample trips to see the agent view, or plan and book one.
@@ -235,10 +322,10 @@ function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
           const fl = t.items.find((x) => x.type === "flight" && x.status !== "Cancelled");
           return (
             <div key={t.id} className={"trow pop " + cls} onClick={() => onOpen(i)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(i)}>
-              <div className="tmain"><div className="row" style={{ gap: 8 }}><b>{t.traveller}</b><span className={"st " + cls}>{label}</span></div>
+              <Photo k={destCode(t)} cls="tphoto" /><div className="tmain"><div className="row" style={{ gap: 8 }}><b>{t.traveller}</b><span className={"st " + cls}>{label}</span></div>
                 <div className="mute" style={{ fontSize: 13 }}>{t.origin} → {t.destination} · {shortDate(t.startDate)} · {t.nights} nights · {fl?.flightNo || ""} · {t.id}</div>
-                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `⚠️ ${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `✅ ${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time · all suppliers confirmed."}</div></div>
-              <button className={"btn sm" + (cls === "risk" ? " bad" : " ghost")} onClick={(e) => { e.stopPropagation(); onOpen(i); }}>{cls === "risk" ? "Review fixes" : "Open"}</button>
+                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time, all suppliers confirmed."}</div></div>
+              <RouteMap from={t.origin} to={t.destination} late={cls === "risk"} /><button className={"btn sm" + (cls === "risk" ? " bad" : " ghost")} onClick={(e) => { e.stopPropagation(); onOpen(i); }}>{cls === "risk" ? "Review fixes" : "Open"}</button>
             </div>);
         })}</div>
         <div className="row" style={{ marginTop: 12 }}><span className="mute" style={{ fontSize: 13 }}>Demo trips are built with the real planner and Trip Shield rules.</span><span className="sp" /><button className="btn ghost sm" onClick={onLoadDemo} disabled={busy}>{busy ? "Loading…" : "Load demo data"}</button></div>
@@ -294,11 +381,14 @@ function Console({ trips, setTrips, go, sel, onBack }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3><button className="link" style={{ marginTop: 0, fontSize: 14 }} onClick={onBack}>← All trips</button><span className="sp" />🛡️ Agent console</h3>
-        {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><b>⚠️ {trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
-        <div className="flightbar"><div><div style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")}</div></div>
-          <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
-          <div style={{ textAlign: "right" }}>{plan?.flight?.cancelled ? "Cancelled · now" : plan?.flight?.missed ? "Missed · now" : plan?.flight?.switched ? "Switched · now" : "Arrives"}<br /><span className="big">{plan?.flight ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : arrives}</span></div></div>
+        <h3><button className="link" style={{ marginTop: 0, fontSize: 14 }} onClick={onBack}>← All trips</button><span className="sp" /><Tile k="shield" cls="hico" />Agent console</h3>
+        {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><Icon k="warn" /><b>{trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
+        {plan?.flight && <div className="delaycard pop"><div><div className="dl">{plan.headline}</div><div className="mute" style={{ fontSize: 13 }}>Arrival {plan.flight.oldArr} → <b style={{ color: "var(--bad)" }}>{plan.flight.newArr}</b>. {plan.impacts.length} booking{plan.impacts.length === 1 ? "" : "s"} to fix.</div></div><Clock from={plan.flight.oldArr} to={plan.flight.newArr} /></div>}
+        <div className="flightbar">
+          <div><div className="lbl">Watching</div><Flaps text={fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")} /></div>
+          <div className="who">{trip.origin} → {trip.destination}<br /><span>{trip.traveller}, {trip.id}</span></div><span className="sp" />
+          <div className="arr"><div className="lbl">{plan?.flight?.cancelled ? "Cancelled, now" : plan?.flight?.missed ? "Missed, now" : plan?.flight?.switched ? "Switched, now" : plan?.flight ? "Now arrives" : "Arrives"}</div>
+            {plan?.flight ? <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}><s>{plan.flight.oldArr}</s><Flaps text={plan.flight.newArr} late /></div> : <Flaps text={arrives} />}</div></div>
         <div className="row" style={{ marginTop: 12 }}>
           <span className="mute">Demo control:</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value); reset(); }} aria-label="Disruption type">{EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -325,11 +415,11 @@ function Console({ trips, setTrips, go, sel, onBack }) {
         </>}
       </div>
       <div className="card">
-        <h3>📡 What happens after approval</h3>
+        <h3><Tile k="send" cls="hico" />What happens after approval</h3>
         {!result ? <div className="empty">{plan ? "Review the plan, change any option, then approve. Nothing is sent before you approve." : "Pick a disruption and press Simulate to see Trip Shield plan the fixes."}</div> : <>
           <div className="tl">{result.steps.map((s, i) => <div key={i} className="pop"><b>{s.item}</b><br />{s.action} · <span className="mute">{s.channel} · {s.state}{s.cost ? ` · ${inr(s.cost)}` : ""}</span></div>)}
             <div className="pop"><b>Traveller</b><br />WhatsApp sent</div></div>
-          <div className="wa pop">{result.travellerMsg}</div>
+          <div className="wa pop"><RouteMap from={trip.origin} to={trip.destination} /><div className="wah"><Icon k="chat" size={16} c="#12a36b" />WhatsApp to traveller</div>{result.travellerMsg}</div>
           <p className="mute">Suppliers that don't confirm within 30 minutes go to the TBO ops desk automatically.</p>
           <button className="btn ghost" onClick={() => go("trips")}>See the updated trip</button>
         </>}
@@ -347,12 +437,13 @@ export default function Home() {
   const reset = () => { setState({ messages: [], prefs: {}, itinerary: null }); setTrips([]); setTab("plan"); };
   return (<>
     <div className="top"><div className="topin">
-      <div className="brand">✈️ TripPilot <small>with Trip Shield · for TBO agents</small></div>
-      <div className="tabs">{[["plan", "Plan & book"], ["trips", "My trips"], ["shield", "Trip Shield"]].map(([k, l]) => <button key={k} className={"tab " + (tab === k ? "on" : "")} onClick={() => setTab(k)}>{l}{k !== "plan" && trips.length ? ` (${trips.length})` : ""}</button>)}
-        <button className="tab" onClick={reset} title="Clear demo data">↺</button></div>
+      <div className="brand"><span className="mark"><Icon k="flight" size={20} c="#fff" /></span>TripPilot <small>with Trip Shield, for TBO agents</small></div>
+      <div className="tabs">{[["plan", "Plan & book", "spark"], ["trips", "My trips", "bag"], ["shield", "Trip Shield", "shield"]].map(([k, l, ic]) => <button key={k} className={"tab " + (tab === k ? "on" : "")} onClick={() => setTab(k)}><Icon k={ic} size={22} />{l}{k !== "plan" && trips.length ? ` (${trips.length})` : ""}</button>)}
+        <button className="tab" onClick={reset} title="Clear demo data" aria-label="Clear demo data"><Icon k="reset" size={22} /></button></div>
     </div></div>
     <div className="wrap">{!ready ? <div className="empty">Loading…</div> :
       tab === "plan" ? <Plan state={state} setState={setState} onBooked={(t) => { setTrips([t, ...trips]); setState({ messages: [], prefs: {}, itinerary: null }); setTab("trips"); }} /> :
       tab === "trips" ? <Trips trips={trips} setTrips={setTrips} go={setTab} /> : <Shield trips={trips} setTrips={setTrips} go={setTab} />}</div>
+    <div className="foot">Photos from Wikimedia Commons. <a href="/credits">Photo credits</a></div>
   </>);
 }
