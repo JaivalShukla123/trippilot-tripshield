@@ -2,7 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import { TOURS } from "../lib/data.js";
 
-const ICON = { flight: "✈️", hotel: "🏨", transfer: "🚐", tour: "🎟️" };
+// Line icons on a 24px grid (plane from Lucide, ISC licence), so they share one stroke weight with the type.
+const PATHS = {
+  flight: "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z",
+  hotel: "M3 20V5M3 15h18v5M3 11h7a2 2 0 0 1 2 2v2M12 11h6a3 3 0 0 1 3 3v1M6.5 10.8a1.8 1.8 0 1 0 0-.1",
+  transfer: "M3 16V8a2 2 0 0 1 2-2h10l5 5v5h-2M3 16h2m4 0h5M3 11h17M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm9 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  tour: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7ZM14 7v10",
+  shield: "M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6L12 3Zm-3.5 9 2.5 2.5 4.5-5",
+};
+const Icon = ({ k, size = 20 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[k]} /></svg>;
+const dayDate = (iso) => { const d = new Date(iso + "T00:00:00Z"); return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); };
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
 const post = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("Request failed"); return r.json(); };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -34,11 +43,12 @@ function Options({ opts, onSwap, onClose, busy }) {
 function Items({ items, showStatus, onCompare, onVoucher }) {
   const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
   return days.map((d) => (
-    <div className="day" key={d}><h4>Day {d + 1} · {items.find((i) => i.day === d).date}</h4>
+    <div className="day" key={d}><h4><span>Day {d + 1}</span>{dayDate(items.find((i) => i.day === d).date)}</h4>
       {items.filter((i) => i.day === d).map((i, k) => (
-        <div className="item pop" key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
-          <div className="ico">{ICON[i.type]}</div>
-          <div><div className="t">{i.time} · {i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
+        <div className={"item " + i.type} key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
+          <div className="tm">{i.time}</div>
+          <div className="ico"><Icon k={i.type} /></div>
+          <div className="body"><div className="t">{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
             {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}
             {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}>⬇ Download voucher</button>}</div>
@@ -108,10 +118,10 @@ function Plan({ state, setState, onBooked }) {
   return (
     <div className="grid">
       <div className="card chat">
-        <h3>💬 Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
+        <h3>Plan with TripPilot <span className="sp" /><span className="mode">{state.mode || ""}</span></h3>
         <div className="msgs" role="log" aria-live="polite">
-          {state.messages.length === 0 && <div className="empty">Tell me where, when, who and your budget. I'll ask for anything missing.
-            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
+          {state.messages.length === 0 && <div className="empty start">Tell me where, when, who and your budget. I'll ask for anything missing.
+            <div className="chips">{starters.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}</div></div>}
           {state.messages.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action === "pick_destination" && last.options?.length > 0 && !busy && <div className="dests">{last.options.map((o) => (
             <div key={o.code} className="dest pop"><div className="row"><b>{o.name}</b><span className="sp" /><span className={"pill" + (o.fits ? "" : " warn")}>{o.totalLabel}</span></div>
@@ -120,7 +130,7 @@ function Plan({ state, setState, onBooked }) {
           {it?.choices?.length === 2 && last?.role === "assistant" && !last.action && !busy && <div className="dests">{it.choices.map((c) => {
             const on = c.key === (it.chosen || "A");
             return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
-              <div className="mute" style={{ fontSize: 13, margin: "4px 0 8px" }}>🏨 {c.hotel}<br />✈️ {c.flight} · {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</div>
+              <div className="mute choice" style={{ fontSize: 13, margin: "4px 0 8px" }}><span><Icon k="hotel" size={15} />{c.hotel}</span><span><Icon k="flight" size={15} />{c.flight}, {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</span></div>
               <div className="row">{on ? <span className="pill">Shown on the right</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
           })}</div>}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
@@ -133,12 +143,13 @@ function Plan({ state, setState, onBooked }) {
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 4 nights in Singapore in May, family of 4…" />
           <button className="btn" disabled={busy}>Send</button></form>
       </div>
-      <div className="card">
-        <h3>🗺️ Itinerary {it?.choices && <span className="pill">Option {it.chosen || "A"}</span>}{it && <span className="pill">{it.origin} → {it.destination} · {it.nights} nights · {it.adults + it.children} travellers</span>}</h3>
-        {!it ? <div className="empty">Your day-by-day plan with live prices will appear here.</div> : <>
+      <div className="card ticket">
+        {!it ? <><div className="route ghost" aria-hidden="true"><div className="ends"><span>From</span><i><Icon k="flight" size={18} /></i><span>To</span></div></div><div className="empty start sm">Your day-by-day plan with live prices will appear here.</div></> : <>
+          <div className="route"><div className="ends"><span>{it.origin}</span><i aria-hidden="true"><Icon k="flight" size={18} /></i><span>{it.destination}</span></div>
+            <div className="meta">{it.choices && <span className="pill">Option {it.chosen || "A"}</span>}<span>{it.nights} nights</span><span>{it.adults + it.children} travellers</span></div></div>
           {opts && <Options opts={opts} busy={busy} onSwap={swap} onClose={() => setOpts(null)} />}
           <Items items={it.items} onCompare={(k) => openOptions(k)} />
-          <div className="tot"><span>Total for everyone</span><span>{inr(it.total)}</span></div>
+          <div className="tot stub"><span>Total for everyone</span><span>{inr(it.total)}</span></div>
           <div className="row mute" style={{ marginTop: 6, fontSize: 13 }}><span>Budget {inr(it.budget)}</span><span className="sp" /><span style={{ color: it.overBudget ? "var(--bad)" : "var(--ok)", fontWeight: 600 }}>{it.overBudget ? `${inr(it.total - it.budget)} over` : `${inr(it.budget - it.total)} left`}</span></div>
           <div className="bar"><i style={{ width: Math.min(100, (it.total / it.budget) * 100) + "%", background: it.overBudget ? "var(--bad)" : "var(--blue)" }} /></div>
         </>}
@@ -183,17 +194,17 @@ function Trips({ trips, setTrips, go }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3>🧳 My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
+        <h3>My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
         <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
         <Items items={trip.items} showStatus onVoucher={voucher} />
-        <h3 style={{ marginTop: 16 }}>🧾 Activity log</h3>
-        <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString()}</span><br />{l.text}</div>)}</div>
+        <h3 style={{ marginTop: 20 }}>Activity log</h3>
+        <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span><br />{l.text}</div>)}</div>
       </div>
       <div className="card chat">
-        <h3>🙋 Ask about this booking</h3>
+        <h3>Ask about this booking</h3>
         <div className="msgs" role="log" aria-live="polite">
-          {chat.length === 0 && <div className="empty">Ask anything about the trip, get vouchers, or change and cancel bookings.
-            <div className="chips" style={{ justifyContent: "center", marginTop: 14 }}>{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
+          {chat.length === 0 && <div className="empty start">Ask anything about the trip, get vouchers, or change and cancel bookings.
+            <div className="chips">{["What time is my pickup?", "Change hotel dates", "Add a tour on day 3", "Move my flight a day later", "Move my return flight a day later", `Cancel the ${(trip.items.find((i) => i.type === "tour" && i.status !== "Cancelled")?.title || "tour").split(/,| with| and /)[0]}`].map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div></div>}
           {chat.map((m, i) => <div key={i} className={"m " + (m.role === "user" ? "u" : "a")}>{m.content}</div>)}
           {last?.action?.type === "modify" && !busy && <div className="row"><button className="btn ok" onClick={() => doModify(last.action)}>{last.action.delta > 0 ? `Yes, change it (+${inr(last.action.delta)})` : "Yes, make the change"}</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left the booking as it is." }])}>Keep as is</button></div>}
           {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <button key={s} className="chip" onClick={() => ask(s)}>{s}</button>)}</div>}
@@ -211,6 +222,11 @@ const STATUS = { at_risk: ["At risk", "risk"], fixed: ["Fixed", "fixed"] };
 const statusOf = (t) => STATUS[t.shield?.status] || ["On track", "track"];
 const shortDate = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+// Split-flap characters, like an airport departures board. Each tile flips once when its text changes.
+function Flaps({ text = "", late }) {
+  return <span className={"flaps" + (late ? " late" : "")} aria-label={text}>{String(text).split("").map((ch, i) => <b key={i + ch} aria-hidden="true" style={{ animationDelay: i * 45 + "ms" }}>{ch === " " ? "\u00a0" : ch}</b>)}</span>;
+}
+
 function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
   const [now, setNow] = useState(null);
   useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
@@ -219,10 +235,10 @@ function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
   const rows = trips.map((t, i) => ({ t, i })).sort((a, b) => order[statusOf(a.t)[1]] - order[statusOf(b.t)[1]] || a.t.startDate.localeCompare(b.t.startDate));
   return (
     <div className="card">
-      <h3>🛡️ Trip Shield · all trips <span className="sp" />{now && <span className="live"><i />Live · last scan {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}</h3>
+      <h3><Icon k="shield" />Trip Shield, all trips <span className="sp" />{now && <span className="live"><i />Live · last scan {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>}</h3>
       <p className="mute" style={{ marginTop: 0 }}>Trip Shield watches every flight, transfer, hotel and tour on booked trips and plans the minimum-cost fix when something breaks. Nothing is sent to suppliers until you approve.</p>
       <div className="tiles">
-        <div className="tile"><b>{trips.length}</b><span>Trips watched</span></div>
+        <div className="tile all"><b>{trips.length}</b><span>Trips watched</span></div>
         <div className="tile risk"><b>{count("risk")}</b><span>At risk</span></div>
         <div className="tile fixed"><b>{count("fixed")}</b><span>Fixed</span></div>
         <div className="tile track"><b>{count("track")}</b><span>On track</span></div>
@@ -237,7 +253,7 @@ function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
             <div key={t.id} className={"trow pop " + cls} onClick={() => onOpen(i)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(i)}>
               <div className="tmain"><div className="row" style={{ gap: 8 }}><b>{t.traveller}</b><span className={"st " + cls}>{label}</span></div>
                 <div className="mute" style={{ fontSize: 13 }}>{t.origin} → {t.destination} · {shortDate(t.startDate)} · {t.nights} nights · {fl?.flightNo || ""} · {t.id}</div>
-                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `⚠️ ${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `✅ ${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time · all suppliers confirmed."}</div></div>
+                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time, all suppliers confirmed."}</div></div>
               <button className={"btn sm" + (cls === "risk" ? " bad" : " ghost")} onClick={(e) => { e.stopPropagation(); onOpen(i); }}>{cls === "risk" ? "Review fixes" : "Open"}</button>
             </div>);
         })}</div>
@@ -294,11 +310,13 @@ function Console({ trips, setTrips, go, sel, onBack }) {
   return (
     <div className="grid">
       <div className="card">
-        <h3><button className="link" style={{ marginTop: 0, fontSize: 14 }} onClick={onBack}>← All trips</button><span className="sp" />🛡️ Agent console</h3>
-        {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><b>⚠️ {trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
-        <div className="flightbar"><div><div style={{ color: "#9fb3d1", fontSize: 12 }}>WATCHING</div><div className="big">{fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")}</div></div>
-          <div>{trip.origin} → {trip.destination}<br /><span style={{ color: "#9fb3d1" }}>{trip.traveller} · {trip.id}</span></div><span className="sp" />
-          <div style={{ textAlign: "right" }}>{plan?.flight?.cancelled ? "Cancelled · now" : plan?.flight?.missed ? "Missed · now" : plan?.flight?.switched ? "Switched · now" : "Arrives"}<br /><span className="big">{plan?.flight ? <><s style={{ opacity: .5, fontSize: 16 }}>{plan.flight.oldArr}</s> <span className="late">{plan.flight.newArr}</span></> : arrives}</span></div></div>
+        <h3><button className="link" style={{ marginTop: 0, fontSize: 14 }} onClick={onBack}>← All trips</button><span className="sp" /><Icon k="shield" />Agent console</h3>
+        {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><b>{trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
+        <div className="flightbar">
+          <div><div className="lbl">Watching</div><Flaps text={fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")} /></div>
+          <div className="who">{trip.origin} → {trip.destination}<br /><span>{trip.traveller}, {trip.id}</span></div><span className="sp" />
+          <div className="arr"><div className="lbl">{plan?.flight?.cancelled ? "Cancelled, now" : plan?.flight?.missed ? "Missed, now" : plan?.flight?.switched ? "Switched, now" : plan?.flight ? "Now arrives" : "Arrives"}</div>
+            {plan?.flight ? <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}><s>{plan.flight.oldArr}</s><Flaps text={plan.flight.newArr} late /></div> : <Flaps text={arrives} />}</div></div>
         <div className="row" style={{ marginTop: 12 }}>
           <span className="mute">Demo control:</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value); reset(); }} aria-label="Disruption type">{EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -325,7 +343,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
         </>}
       </div>
       <div className="card">
-        <h3>📡 What happens after approval</h3>
+        <h3>What happens after approval</h3>
         {!result ? <div className="empty">{plan ? "Review the plan, change any option, then approve. Nothing is sent before you approve." : "Pick a disruption and press Simulate to see Trip Shield plan the fixes."}</div> : <>
           <div className="tl">{result.steps.map((s, i) => <div key={i} className="pop"><b>{s.item}</b><br />{s.action} · <span className="mute">{s.channel} · {s.state}{s.cost ? ` · ${inr(s.cost)}` : ""}</span></div>)}
             <div className="pop"><b>Traveller</b><br />WhatsApp sent</div></div>
@@ -347,7 +365,7 @@ export default function Home() {
   const reset = () => { setState({ messages: [], prefs: {}, itinerary: null }); setTrips([]); setTab("plan"); };
   return (<>
     <div className="top"><div className="topin">
-      <div className="brand">✈️ TripPilot <small>with Trip Shield · for TBO agents</small></div>
+      <div className="brand"><span className="mark"><Icon k="flight" size={18} /></span>TripPilot <small>with Trip Shield, for TBO agents</small></div>
       <div className="tabs">{[["plan", "Plan & book"], ["trips", "My trips"], ["shield", "Trip Shield"]].map(([k, l]) => <button key={k} className={"tab " + (tab === k ? "on" : "")} onClick={() => setTab(k)}>{l}{k !== "plan" && trips.length ? ` (${trips.length})` : ""}</button>)}
         <button className="tab" onClick={reset} title="Clear demo data">↺</button></div>
     </div></div>
