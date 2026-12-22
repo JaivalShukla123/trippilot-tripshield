@@ -7,7 +7,7 @@ import { PHOTOS } from "../lib/photos.js";
 const PATHS = {
   flight: "M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z",
   hotel: "M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z",
-  transfer: "M17 5H3c-1.1 0-2 .89-2 2v9h2c0 1.65 1.34 3 3 3s3-1.35 3-3h5.5c0 1.65 1.34 3 3 3s3-1.35 3-3H23v-5l-6-6zM3 11V7h4v4H3zm3 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM13 11H9V7h4v4zm4.5 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM15 11V7h1l4 4h-5z",
+  transfer: "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z",
   tour: "M20 12c0-1.1.9-2 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-1.99.9-1.99 2v4c1.1 0 1.99.9 1.99 2s-.89 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2zm-4.42 4.8L12 14.5l-3.58 2.3 1.08-4.12-3.29-2.69 4.24-.25L12 5.8l1.54 3.95 4.24.25-3.29 2.69 1.09 4.11z",
   shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z",
   bag: "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z",
@@ -51,8 +51,38 @@ const chipIcon = (s) => /cheaper/i.test(s) ? "wallet" : /^skip|^cancel/i.test(s)
 // Photos come from Wikimedia Commons (lib/photos.js, credits on /credits). A photo that fails to load just hides itself.
 const CODE = { Dubai: "DXB", Singapore: "SIN", Bali: "DPS", Goa: "GOI" };
 const AIR = { EK: "FL-EK", "6E": "FL-6E", AI: "FL-AI", IX: "FL-AI", SQ: "FL-SQ", TR: "FL-TR" };
-const photoOf = (i) => i.type === "flight" ? AIR[(i.flightNo || i.title).match(/\b(EK|6E|AI|IX|SQ|TR)\b/)?.[1]] || "FL-EK" : i.type === "transfer" ? "TR-VAN" : i.refId;
+const photoOf = (i) => i.type === "flight" ? AIR[(i.flightNo || i.title).match(/\b(EK|6E|AI|IX|SQ|TR)\b/)?.[1]] || "FL-EK" : i.refId;
 const Photo = ({ k, cls = "thumb", alt = "" }) => PHOTOS[k] ? <img className={cls} src={PHOTOS[k][0]} referrerPolicy="no-referrer" alt={alt} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : null;
+// Itinerary thumbnail. If the photo can't load, a tinted tile with the item's icon takes its place.
+function Thumb({ item }) {
+  const [gone, setGone] = useState(false); const k = photoOf(item); const img = useRef(null);
+  // An image can fail before React attaches onError, so check once on mount too.
+  useEffect(() => { setGone(!!img.current?.complete && img.current.naturalWidth === 0); }, [k]);
+  if (item.type === "transfer") return <Ride item={item} />;
+  if (gone || !PHOTOS[k]) return <span className="thumb blank" style={{ background: TONE[item.type]?.[1] }}><Icon k={item.type} size={26} /></span>;
+  return <img ref={img} className="thumb" src={PHOTOS[k][0]} referrerPolicy="no-referrer" alt="" loading="lazy" onError={() => setGone(true)} />;
+}
+// Airport transfers get a drawn car: a sedan or a van, whichever is booked, heading to the hotel or to the airport.
+const BODY = {
+  sedan: { d: "M12 61V51q0-5 6-6l14-2.500q8-11.500 17-11.500h17q8 0 15 10.500l13 2.500q9 2 9 9v8q0 2-2 2H14q-2 0-2-2z", glass: ["M37.500 42.500q5.500-7 11.500-7h7.500v7z", "M60 35.500h6q5.500 0 10 7H60z"], line: "M58.200 36v23" },
+  van: { d: "M11 61V34q0-8 8-8h53q6 0 10 5l9.500 12 9.500 2.500q5 1.500 5 7V61q0 2-2 2H13q-2 0-2-2z", glass: ["M17 31.500h15.500v11H17z", "M36 31.500h16v11H36z", "M55.500 31.500H71q3.500 0 5.500 2.700l6.300 8.300H55.500z"], line: "M53.800 32v27M34.200 32v27" },
+};
+function Ride({ item }) {
+  const back = /to airport/i.test(item.title) && !/airport to/i.test(item.title);
+  const b = BODY[/VAN/.test(item.refId) ? "van" : "sedan"];
+  const wheel = (x) => <g><circle cx={x} cy="63" r="9" fill="#242a38" /><circle cx={x} cy="63" r="4.500" fill="#e9edf4" /><circle cx={x} cy="63" r="1.600" fill="#8a93a6" /></g>;
+  return <svg className="thumb ride" viewBox="0 0 114 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="114" height="84" fill="#fff0e0" />
+    {back ? <g fill="#ffd3a3"><path d="M0 66V52h26V40h7v26z" /><path d="M24 33h11l-2 7h-7z" /><g transform="translate(82 3) rotate(55) scale(.85)"><path fill="#ffb266" d={PATHS.flight} /></g></g>
+      : <g fill="#ffd9b0"><path d="M4 66V30h15v36zM22 66V18h17v48zM78 66V24h14v42zM95 66V36h15v30z" /></g>}
+    <rect y="66" width="114" height="18" fill="#cfd6e2" /><path d="M6 76h14M32 76h14M58 76h14M84 76h14" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" />
+    <ellipse cx="58" cy="71.500" rx="48" ry="2.500" fill="#1b1f2a" opacity=".18" />
+    <path d={b.d} fill="#ff7a00" /><path d="M12 55h95v6q0 2-2 2H14q-2 0-2-2z" fill="#d95f00" />
+    {b.glass.map((g) => <path key={g} d={g} fill="#dff0ff" />)}<path d={b.line} stroke="#d95f00" strokeWidth="1.200" fill="none" />
+    <rect x="61.500" y="47" width="6" height="1.800" rx=".9" fill="#ffe2c4" /><path d="M99 48q5 1 6 5h-6z" fill="#fff6c9" /><rect x="11" y="48" width="4" height="5" rx="1.500" fill="#e5484d" />
+    {wheel(32)}{wheel(86)}
+  </svg>;
+}
 const destCode = (t) => t.destinationCode || CODE[t.destination];
 // A small drawn route map: origin pin, curved dashed path, plane, destination pin.
 function RouteMap({ from, to, late }) {
@@ -82,7 +112,7 @@ function Clock({ from, to }) {
 const Chip = ({ s, onClick }) => <button className="chip" onClick={onClick}><Icon k={chipIcon(s)} size={16} />{s}</button>;
 const dayDate = (iso) => { const d = new Date(iso + "T00:00:00Z"); return isNaN(d) ? iso : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); };
 const inr = (n) => "₹" + Math.round(n || 0).toLocaleString("en-IN");
-const post = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("Request failed"); return r.json(); };
+const post = async (url, body) => { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) { const e = await r.json().catch(() => ({})); throw Object.assign(new Error("Request failed"), { say: e.message || (/ /.test(e.error || "") ? e.error : "") }); } return r.json(); };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
@@ -109,19 +139,26 @@ function Options({ opts, onSwap, onClose, busy }) {
     </div>);
 }
 
+// Hotels list a "check-in from" time that can be before the pickup lands you there; show the check-in after the ride.
+const inOrder = (day) => {
+  const h = day.findIndex((i) => i.type === "hotel"), r = day.findIndex((i) => i.type === "transfer");
+  if (h < 0 || r < h || !/arriv|pickup moved|waiting/i.test(day[r].detail)) return day;
+  const out = day.filter((_, n) => n !== h); out.splice(r, 0, day[h]); return out;
+};
+
 function Items({ items, showStatus, onCompare, onVoucher }) {
   const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
   return days.map((d) => (
     <div className="day" key={d}><h4><span>Day {d + 1}</span>{dayDate(items.find((i) => i.day === d).date)}</h4>
-      {items.filter((i) => i.day === d).map((i, k) => (
+      {inOrder(items.filter((i) => i.day === d)).map((i, k) => (
         <div className={"item " + i.type} key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
           <Tile k={i.type} />
-          <div className="card2"><div className="body"><div className="t"><span className="time">{i.time}</span>{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
+          <div className="card2"><div className="body"><div className="t"><span className="time">{i.type === "hotel" ? `from ${i.time}` : i.time}</span>{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
             {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}
             {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}><Icon k="download" size={15} />Download voucher</button>}</div>
           <div className="c">{i.was !== undefined && i.was !== i.cost && <s className="mute" style={{ fontWeight: 400, marginRight: 6 }}>{inr(i.was)}</s>}{inr(i.cost)}</div>
-          <Photo k={photoOf(i)} /></div>
+          <Thumb item={i} /></div>
         </div>))}
     </div>));
 }
@@ -144,7 +181,8 @@ function TripSetup({ dest: start, onClose, onPlan }) {
   const [budget, setBudget] = useState(200000); const [likes, setLikes] = useState([]);
   useEffect(() => { const k = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const name = DESTS.find(([c]) => c === dest)?.[1];
-  const ok = date >= isoIn(1) && budget >= 10000;
+  const dated = /^20\d\d-\d\d-\d\d$/.test(date); // empty while the date is being cleared or typed
+  const ok = dated && date >= isoIn(1) && date <= isoIn(540) && budget >= 10000;
   const people = `${adults} adult${adults === 1 ? "" : "s"}${kids ? ` and ${kids} ${kids === 1 ? "child" : "children"}` : ""}`;
   const msg = `${dest ? `${nights} nights in ${name}` : `Somewhere warm for ${nights} nights`} from ${CITIES[from].name}, starting ${longDate(date)}, ${people}, up to ₹${budget.toLocaleString("en-IN")}.${likes.length ? ` We like ${likes.join(" and ")}.` : ""}`;
   return (
@@ -154,9 +192,9 @@ function TripSetup({ dest: start, onClose, onPlan }) {
         <div className="field"><label>Destination</label><div className="seg">{DESTS.map(([c, l]) => <button type="button" key={l} className={c === dest ? "on" : ""} onClick={() => setDest(c)}>{l}</button>)}</div></div>
         <div className="two">
           <div className="field"><label htmlFor="ts-from">Flying from</label><select id="ts-from" value={from} onChange={(e) => setFrom(e.target.value)}>{ORIGINS.map((c) => <option key={c} value={c}>{CITIES[c].name}</option>)}</select></div>
-          <div className="field"><label htmlFor="ts-date">Start date</label><input id="ts-date" type="date" value={date} min={isoIn(1)} onChange={(e) => setDate(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ts-date">Start date</label><input id="ts-date" type="date" value={date} min={isoIn(1)} max={isoIn(540)} onChange={(e) => setDate(e.target.value)} /></div>
         </div>
-        <div className="field box"><Stepper label="Nights" value={nights} set={setNights} min={1} max={30} hint={`Back ${longDate(new Date(Date.parse(date + "T00:00:00Z") + nights * 864e5).toISOString().slice(0, 10))}`} />
+        <div className="field box"><Stepper label="Nights" value={nights} set={setNights} min={1} max={30} hint={dated ? `Back ${longDate(new Date(Date.parse(date + "T00:00:00Z") + nights * 864e5).toISOString().slice(0, 10))}` : "Pick a start date"} />
           <Stepper label="Adults" value={adults} set={setAdults} min={1} max={9} hint="12 years and over" />
           <Stepper label="Children" value={kids} set={setKids} min={0} max={6} hint="Under 12" /></div>
         <div className="field"><label htmlFor="ts-budget">Total budget for everyone</label>
@@ -171,7 +209,7 @@ function TripSetup({ dest: start, onClose, onPlan }) {
 
 function Plan({ state, setState, onBooked }) {
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  const [opts, setOpts] = useState(null); const [setup, setSetup] = useState(null);
+  const [opts, setOpts] = useState(null); const [setup, setSetup] = useState(null); const [lead, setLead] = useState("");
   const end = useRef(null);
   const openOptions = async (kind, itinerary = state.itinerary) => {
     if (!itinerary) return;
@@ -209,14 +247,14 @@ function Plan({ state, setState, onBooked }) {
       const force = new URLSearchParams(window.location.search).get("recheck") || undefined;
       const r = await post("/api/recheck", { itinerary: base.itinerary, force });
       setState({ ...base, itinerary: r.itinerary, messages: [...base.messages, { role: "assistant", content: r.summary, action: "confirm_booking", changed: r.changed }] });
-    } catch {
-      setState({ ...base, messages: [...base.messages, { role: "assistant", content: "I couldn't reach the suppliers to re-check prices, so I haven't booked anything. Try \"book it\" again in a moment." }] });
+    } catch (e) {
+      setState({ ...base, messages: [...base.messages, { role: "assistant", content: e.say || "I couldn't reach the suppliers to re-check prices, so I haven't booked anything. Try \"book it\" again in a moment." }] });
     }
     setBusy(false);
   };
   const confirm = async () => {
     setBusy(true);
-    try { const trip = await post("/api/book", { itinerary: state.itinerary, traveller: state.prefs.children ? "Mehta family" : "Mr Mehta" }); onBooked(trip); }
+    try { const trip = await post("/api/book", { itinerary: state.itinerary, traveller: lead.trim().slice(0, 60) || (state.prefs.children ? "Family booking" : "Guest booking") }); onBooked(trip); }
     catch { setErr("Booking failed. Nothing was charged."); }
     setBusy(false);
   };
@@ -244,8 +282,9 @@ function Plan({ state, setState, onBooked }) {
             const on = c.key === (it.chosen || "A");
             return (<div key={c.key} className={"dest pop" + (on ? " on" : "")}><div className="row"><Tile k={c.key === "A" ? "spark" : "wallet"} size={18} cls="dico" /><b>Option {c.key} · {c.label}</b><span className="sp" /><span className="pill">{inr(c.total)}</span></div>
               <div className="mute choice" style={{ fontSize: 13, margin: "4px 0 8px" }}><span><Icon k="hotel" size={15} />{c.hotel}</span><span><Icon k="flight" size={15} />{c.flight}, {c.tours.length} activit{c.tours.length === 1 ? "y" : "ies"}</span></div>
-              <div className="row">{on ? <span className="pill">Shown on the right</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
+              <div className="row">{on ? <span className="pill">Shown in the itinerary</span> : <button className="btn ghost sm" onClick={() => send(`Option ${c.key}`)}>See option {c.key}</button>}<span className="sp" /><button className="btn sm" onClick={() => send(`Book option ${c.key}`)}>Book option {c.key}</button></div></div>);
           })}</div>}
+          {last?.action === "confirm_booking" && !busy && <input className="lead" value={lead} onChange={(e) => setLead(e.target.value)} placeholder="Lead traveller name" aria-label="Lead traveller name" maxLength={60} onKeyDown={(e) => e.key === "Enter" && confirm()} />}
           {last?.action === "confirm_booking" && !busy && <div className="row"><button className="btn ok" onClick={confirm}>{last.changed ? `Accept ${inr(it?.total)} and book` : `Confirm and book ${inr(it?.total)}`}</button><button className="btn ghost" onClick={() => send("Not yet, let me change something")}>Not yet</button></div>}
           {busy && <Typing label={typeof busy === "string" ? `${busy} with suppliers` : "TripPilot is typing"} />}
           {err && <div className="m a" style={{ background: "var(--bad-l)" }}>{err}</div>}
@@ -260,7 +299,7 @@ function Plan({ state, setState, onBooked }) {
         {!it ? <div className="hero"><div className="collage"><Photo k="DXB" cls="c1" /><Photo k="DPS" cls="c2" /><Photo k="SIN" cls="c3" /><Photo k="GOI" cls="c4" /></div>
           <div className="herotxt"><b>Where will TripPilot take you?</b><span>Tell me a destination, dates, who's travelling and a budget. Your day-by-day plan with live prices appears here.</span></div></div> : <>
           <div className="route"><Photo k={it.destinationCode} cls="banner" /><div className="ends"><span>{it.origin}</span><i aria-hidden="true"><Icon k="flight" size={22} /></i><span>{it.destination}</span></div>
-            <div className="meta">{it.choices && <span className="pill">Option {it.chosen || "A"}</span>}<span><Icon k="moon" size={16} />{it.nights} nights</span><span><Icon k="people" size={16} />{it.adults + it.children} travellers</span><span><Icon k="calendar" size={16} />{dayDate(it.items[0]?.date)}</span></div></div>
+            <div className="meta">{it.choices && <span className="pill">Option {it.chosen || "A"}</span>}<span><Icon k="moon" size={16} />{it.nights} night{it.nights === 1 ? "" : "s"}</span><span><Icon k="people" size={16} />{it.adults + it.children} traveller{it.adults + it.children === 1 ? "" : "s"}</span><span><Icon k="calendar" size={16} />{dayDate(it.items[0]?.date)}</span></div></div>
           {opts && <Options opts={opts} busy={busy} onSwap={swap} onClose={() => setOpts(null)} />}
           <Items items={it.items} onCompare={(k) => openOptions(k)} />
           <div className="tot stub"><span>Total for everyone<small><Icon k="shield" size={14} c="#9fc7ff" />Protected by Trip Shield</small></span><span>{inr(it.total)}</span></div>
@@ -274,10 +313,11 @@ function Plan({ state, setState, onBooked }) {
 
 function Trips({ trips, setTrips, go }) {
   const [sel, setSel] = useState(0); const [q, setQ] = useState(""); const [chat, setChat] = useState([]); const [busy, setBusy] = useState(false);
-  const trip = trips[sel] || trips[0];
+  const trip = trips[sel] || trips[0]; const end = useRef(null);
+  useEffect(() => { if (chat.length) end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [chat, busy]);
   if (!trip) return <div className="card empty">No bookings yet. Plan a trip and book it first.<div style={{ marginTop: 12 }}><button className="btn" onClick={() => go("plan")}>Plan a trip</button></div></div>;
   const ask = async (question) => {
-    if (!question.trim()) return; setBusy(true); setQ("");
+    if (!question.trim() || busy) return; setBusy(true); setQ("");
     const c = [...chat, { role: "user", content: question }]; setChat(c);
     try { const r = await post("/api/ask", { trip, question }); setChat([...c, { role: "assistant", content: r.answer, action: r.action, choices: r.choices }]); }
     catch { setChat([...c, { role: "assistant", content: "Couldn't reach the assistant. Try again." }]); }
@@ -287,7 +327,7 @@ function Trips({ trips, setTrips, go }) {
     setBusy(true);
     try {
       const updated = await post("/api/cancel", { trip, confirmation: action.itemConfirmation });
-      setTrips(trips.map((t, i) => i === sel ? updated : t));
+      setTrips(trips.map((t) => t.id === trip.id ? updated : t));
       setChat([...chat, { role: "assistant", content: `Done. Cancelled, and ${inr(action.refund)} goes back to the agency wallet.` }]);
     } catch { setChat([...chat, { role: "assistant", content: "The cancellation didn't go through, so nothing has changed. Try again in a moment." }]); }
     setBusy(false);
@@ -300,7 +340,7 @@ function Trips({ trips, setTrips, go }) {
     setBusy(true);
     try {
       const r = await post("/api/modify", { trip, kind: action.kind, params: action.params });
-      setTrips(trips.map((t, i) => i === sel ? r.trip : t));
+      setTrips(trips.map((t) => t.id === trip.id ? r.trip : t));
       setChat([...chat, { role: "assistant", content: r.message }]);
     } catch { setChat([...chat, { role: "assistant", content: "The supplier didn't accept that change just now, so nothing has changed. Ask again and I'll re-quote it." }]); }
     setBusy(false);
@@ -310,7 +350,7 @@ function Trips({ trips, setTrips, go }) {
     <div className="grid">
       <div className="card">
         <h3><Tile k="bag" cls="hico" />My trips <span className="sp" />{trips.length > 1 && <select value={trips[sel] ? sel : 0} onChange={(e) => { setSel(+e.target.value); setChat([]); }} aria-label="Trip">{trips.map((t, i) => <option key={t.id} value={i}>{t.traveller} · {t.destination} · {t.id}</option>)}</select>}</h3>
-        <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {trip.startDate}</span></div>
+        <div className="row"><span className="pill">{trip.id}</span><b>{trip.traveller}</b><span className="mute">{trip.origin} → {trip.destination} · {longDate(trip.startDate)}, {trip.nights} night{trip.nights === 1 ? "" : "s"}</span></div>
         <Items items={trip.items} showStatus onVoucher={voucher} />
         <h3 style={{ marginTop: 20 }}><Tile k="log" cls="hico" />Activity log</h3>
         <div className="tl">{trip.log.map((l, i) => <div key={i}><span className="mute" style={{ fontSize: 12 }}>{new Date(l.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span><br />{l.text}</div>)}</div>
@@ -325,6 +365,7 @@ function Trips({ trips, setTrips, go }) {
           {last?.choices?.length > 0 && !busy && <div className="chips">{last.choices.map((s) => <Chip key={s} s={s} onClick={() => ask(s)} />)}</div>}
           {last?.action?.type === "cancel" && !busy && <div className="row"><button className="btn bad" onClick={() => doCancel(last.action)}>Yes, cancel it</button><button className="btn ghost" onClick={() => setChat([...chat, { role: "assistant", content: "Okay, I've left it as it is." }])}>Keep it</button></div>}
           {busy && <Typing label="Checking your booking" />}
+          <div ref={end} />
         </div>
         <form className="inrow" onSubmit={(e) => { e.preventDefault(); ask(q); }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your booking…" /><button className="btn" disabled={busy}>Ask</button></form>
       </div>
@@ -367,8 +408,8 @@ function Dashboard({ trips, onOpen, onLoadDemo, busy, err, go }) {
           return (
             <div key={t.id} className={"trow pop " + cls} onClick={() => onOpen(i)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(i)}>
               <Photo k={destCode(t)} cls="tphoto" /><div className="tmain"><div className="row" style={{ gap: 8 }}><b>{t.traveller}</b><span className={"st " + cls}>{label}</span></div>
-                <div className="mute" style={{ fontSize: 13 }}>{t.origin} → {t.destination} · {shortDate(t.startDate)} · {t.nights} nights · {fl?.flightNo || ""} · {t.id}</div>
-                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : "Flight on time, all suppliers confirmed."}</div></div>
+                <div className="mute" style={{ fontSize: 13 }}>{t.origin} → {t.destination} · {shortDate(t.startDate)} · {t.nights} night{t.nights === 1 ? "" : "s"}{fl ? ` · ${fl.flightNo}` : ""} · {t.id}</div>
+                <div style={{ fontSize: 13, marginTop: 3 }}>{t.shield?.status === "at_risk" ? `${t.shield.event}. ${t.shield.impacts ?? ""} booking${t.shield.impacts === 1 ? "" : "s"} at risk; fix plan ready (minimum cost ${inr(t.shield.minCost)}).` : t.shield?.status === "fixed" ? `${t.shield.event}. Fixed and approved${t.shield.extraCost ? `, extra cost ${inr(t.shield.extraCost)}` : " at no extra cost"}.` : !fl ? "Flight cancelled by the traveller, so there is no flight to watch." : "Flight on time, all suppliers confirmed."}</div></div>
               <RouteMap from={t.origin} to={t.destination} late={cls === "risk"} /><button className={"btn sm" + (cls === "risk" ? " bad" : " ghost")} onClick={(e) => { e.stopPropagation(); onOpen(i); }}>{cls === "risk" ? "Review fixes" : "Open"}</button>
             </div>);
         })}</div>
@@ -403,7 +444,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
       setPlan(p); setChoices(Object.fromEntries(p.impacts.map((i) => [i.itemId, i.chosen])));
       // Until the agent approves, the trip shows as at risk on the dashboard.
       if (p.impacts.length) setTrips(trips.map((t, i) => i === sel ? { ...t, shield: { status: "at_risk", event: p.headline, at: new Date().toISOString(), pending: p.event, impacts: p.impacts.length, minCost: p.minCost } } : t));
-    } catch { setErr("Couldn't build a fix plan just now. Nothing has been sent to suppliers. Try again."); }
+    } catch (e) { setPlan(null); setErr(e.say || "Couldn't build a fix plan just now. Nothing has been sent to suppliers. Try again."); }
     setBusy(false);
   };
   const simulate = () => runPlan(kind === "delay" ? { kind, delayMins: delay } : kind === "cancel" || kind === "missed" ? { kind } : { kind, tourConf: tourConf || tours.find((t) => t.day > 0)?.confirmation || tours[0]?.confirmation });
@@ -421,7 +462,8 @@ function Console({ trips, setTrips, go, sel, onBack }) {
   };
   const costOf = (imp, o) => (imp.replans ? o.seatCost : o.cost);
   const chosenCost = plan ? plan.impacts.reduce((s, imp) => { const o = imp.options.find((x) => x.id === choices[imp.itemId]); return s + (o ? costOf(imp, o) : 0); }, 0) : 0;
-  const arrives = fl ? (fl.detail.match(/lands (\d\d:\d\d)/)?.[1] || "") : "";
+  // A delay already approved on this trip is written after the original time, so the last one is current.
+  const arrives = fl ? ([...fl.detail.matchAll(/lands (?:day \d+, )?(\d\d:\d\d)/g)].pop()?.[1] || "") : "";
   return (
     <div className="grid">
       <div className="card">
@@ -429,16 +471,16 @@ function Console({ trips, setTrips, go, sel, onBack }) {
         {trip.shield?.status === "at_risk" && trip.shield.pending && !plan && <div className="alert pop"><Icon k="warn" /><b>{trip.shield.event}</b><span className="sp" /><button className="btn sm bad" disabled={busy} onClick={() => { setKind(trip.shield.pending.kind); runPlan(trip.shield.pending); }}>Review fix plan</button></div>}
         {plan?.flight && <div className="delaycard pop"><div><div className="dl">{plan.headline}</div><div className="mute" style={{ fontSize: 13 }}>Arrival {plan.flight.oldArr} → <b style={{ color: "var(--bad)" }}>{plan.flight.newArr}</b>. {plan.impacts.length} booking{plan.impacts.length === 1 ? "" : "s"} to fix.</div></div><Clock from={plan.flight.oldArr} to={plan.flight.newArr} /></div>}
         <div className="flightbar">
-          <div><div className="lbl">Watching</div><Flaps text={fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ")} /></div>
+          <div><div className="lbl">Watching</div><Flaps text={fl?.flightNo || fl?.title.split(" → ")[0].split(" ").slice(-3, -1).join(" ") || "NO FLIGHT"} /></div>
           <div className="who">{trip.origin} → {trip.destination}<br /><span>{trip.traveller}, {trip.id}</span></div><span className="sp" />
-          <div className="arr"><div className="lbl">{plan?.flight?.cancelled ? "Cancelled, now" : plan?.flight?.missed ? "Missed, now" : plan?.flight?.switched ? "Switched, now" : plan?.flight ? "Now arrives" : "Arrives"}</div>
+          <div className="arr">{fl && <div className="lbl">{plan?.flight?.cancelled ? "Cancelled, now" : plan?.flight?.missed ? "Missed, now" : plan?.flight?.switched ? "Switched, now" : plan?.flight ? "Now arrives" : "Arrives"}</div>}
             {plan?.flight ? <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}><s>{plan.flight.oldArr}</s><Flaps text={plan.flight.newArr} late /></div> : <Flaps text={arrives} />}</div></div>
         <div className="row" style={{ marginTop: 12 }}>
           <span className="mute">Demo control:</span>
           <select value={kind} onChange={(e) => { setKind(e.target.value); reset(); }} aria-label="Disruption type">{EVENTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           {kind === "delay" && <select value={delay} onChange={(e) => setDelay(+e.target.value)} aria-label="Delay">{[60, 120, 220, 300, 420, 600, 900, 1440].map((m) => <option key={m} value={m}>by {Math.floor(m / 60)}h{m % 60 ? ` ${m % 60}m` : ""}{m >= 360 ? " (long)" : ""}</option>)}</select>}
           {kind === "tour" && (tours.length ? <select value={tourConf || tours.find((t) => t.day > 0)?.confirmation || tours[0].confirmation} onChange={(e) => setTourConf(e.target.value)} aria-label="Tour">{tours.map((t) => <option key={t.confirmation} value={t.confirmation}>Day {t.day + 1}: {t.title.split(/,| with/)[0]}</option>)}</select> : <span className="mute">No tours on this trip</span>)}
-          <button className="btn bad" onClick={simulate} disabled={busy || (kind === "tour" && !tours.length)}>Simulate</button></div>
+          <button className="btn bad" onClick={simulate} disabled={busy || (kind === "tour" ? !tours.length : !fl)}>Simulate</button></div>
         {err && <div className="errbox">{err}</div>}
         {plan && <>
           <p style={{ marginBottom: 0 }}><b>{plan.headline}. {plan.impacts.length} booking{plan.impacts.length === 1 ? "" : "s"} affected.</b> <span className="mute">The minimum-cost fix the supplier rules allow is picked for each. {plan.deadline}.</span></p>
@@ -449,7 +491,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
               <div className="row"><b>{imp.title}</b><span className="st Missed">{imp.status}</span><span className="sp" /><span className="mute" style={{ fontSize: 13 }}>was {imp.was} → {imp.now}</span></div>
               {imp.replans && <div className="mute" style={{ fontSize: 13, marginTop: 4 }}>Each option's cost includes the knock-on fixes it causes. Picking one re-plans the day.</div>}
               {imp.options.map((o) => (
-                <div key={o.id} className={"opt " + (choices[imp.itemId] === o.id ? "on" : "")} onClick={() => pick(imp, o)}>
+                <div key={o.id} className={"opt pickable " + (choices[imp.itemId] === o.id ? "on" : "")} onClick={() => pick(imp, o)}>
                   <input type="radio" readOnly checked={choices[imp.itemId] === o.id} aria-label={o.label} />
                   <div>{o.label}{o.id === imp.options[0].id && <span className="pill" style={{ marginLeft: 6 }}>Minimum cost</span>}<br /><small>{o.channel} · {o.detail}</small></div>
                   <span className="cost">{imp.replans ? <>{o.cost ? inr(o.cost) : "No extra cost"}<br /><small className="mute" style={{ fontWeight: 400 }}>seat {inr(o.seatCost)} + fixes {inr(o.groundCost)}</small></> : o.cost ? inr(o.cost) : "No extra cost"}</span></div>))}
@@ -478,12 +520,15 @@ export default function Home() {
   useEffect(() => { setStateRaw(load("tp_state", { messages: [], prefs: {}, itinerary: null })); setTripsRaw(load("tp_trips", [])); setReady(true); }, []);
   const setState = (s) => { setStateRaw(s); save("tp_state", s); };
   const setTrips = (t) => { setTripsRaw(t); save("tp_trips", t); };
-  const reset = () => { setState({ messages: [], prefs: {}, itinerary: null }); setTrips([]); setTab("plan"); };
+  // Clearing wipes every booking, so it takes a second tap within 4 seconds.
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  const reset = () => { if (!sure) { setSure(true); return; } setSure(false); setState({ messages: [], prefs: {}, itinerary: null }); setTrips([]); setTab("plan"); };
   return (<>
     <div className="top"><div className="topin">
       <div className="brand"><span className="mark"><Icon k="flight" size={20} c="#fff" /></span>TripPilot <small>with Trip Shield, for TBO agents</small></div>
       <div className="tabs">{[["plan", "Plan & book", "spark"], ["trips", "My trips", "bag"], ["shield", "Trip Shield", "shield"]].map(([k, l, ic]) => <button key={k} className={"tab " + (tab === k ? "on" : "")} onClick={() => setTab(k)}><Icon k={ic} size={22} />{l}{k !== "plan" && trips.length ? ` (${trips.length})` : ""}</button>)}
-        <button className="tab" onClick={reset} title="Clear demo data" aria-label="Clear demo data"><Icon k="reset" size={22} /></button></div>
+        <button className={"tab" + (sure ? " sure" : "")} onClick={reset} title="Clear all trips and chat" aria-label={sure ? "Tap again to clear all trips and chat" : "Clear all trips and chat"}><Icon k="reset" size={22} c={sure ? "#e5484d" : undefined} />{sure ? "Tap to clear" : "Reset"}</button></div>
     </div></div>
     <div className="wrap">{!ready ? <div className="empty">Loading…</div> :
       tab === "plan" ? <Plan state={state} setState={setState} onBooked={(t) => { setTrips([t, ...trips]); setState({ messages: [], prefs: {}, itinerary: null }); setTab("trips"); }} /> :
