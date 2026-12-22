@@ -281,6 +281,7 @@ check(!zero.itinerary && /1 to 30 nights/.test(zero.reply), "0 nights asks again
   const c0 = book(f0.itinerary, "T");
   check(answerRules(c0, "cancel my hotel").action?.itemConfirmation === c0.items.find((i) => i.type === "hotel").confirmation && /Check-in from/.test(answerRules(c0, "what time is check in").answer), "'Cancel my hotel' finds it; asking the check-in time isn't a date change");
   const noFl = cancelItem(c0, c0.items.find((i) => i.type === "flight").confirmation);
+  check(!cancelItem({ ...c0, shield: { status: "at_risk" } }, c0.items.find((i) => i.type === "flight").confirmation).shield, "Cancelling the flight clears its waiting alert");
   const { planEvent } = await import("../lib/shield.js");
   check(!!planEvent(noFl, { kind: "delay", delayMins: 220 }).error && noFl.total < c0.total, "Trip Shield explains a trip with no flight instead of crashing; cancelling lowers the total");
 }
