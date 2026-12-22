@@ -7,7 +7,7 @@ import { PHOTOS } from "../lib/photos.js";
 const PATHS = {
   flight: "M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z",
   hotel: "M7 13c1.66 0 3-1.34 3-3S8.66 7 7 7s-3 1.34-3 3 1.34 3 3 3zm12-6h-8v7H3V5H1v15h2v-3h18v3h2v-9c0-2.21-1.79-4-4-4z",
-  transfer: "M17 5H3c-1.1 0-2 .89-2 2v9h2c0 1.65 1.34 3 3 3s3-1.35 3-3h5.5c0 1.65 1.34 3 3 3s3-1.35 3-3H23v-5l-6-6zM3 11V7h4v4H3zm3 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM13 11H9V7h4v4zm4.5 6.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM15 11V7h1l4 4h-5z",
+  transfer: "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z",
   tour: "M20 12c0-1.1.9-2 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-1.99.9-1.99 2v4c1.1 0 1.99.9 1.99 2s-.89 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2zm-4.42 4.8L12 14.5l-3.58 2.3 1.08-4.12-3.29-2.69 4.24-.25L12 5.8l1.54 3.95 4.24.25-3.29 2.69 1.09 4.11z",
   shield: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z",
   bag: "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z",
@@ -51,8 +51,38 @@ const chipIcon = (s) => /cheaper/i.test(s) ? "wallet" : /^skip|^cancel/i.test(s)
 // Photos come from Wikimedia Commons (lib/photos.js, credits on /credits). A photo that fails to load just hides itself.
 const CODE = { Dubai: "DXB", Singapore: "SIN", Bali: "DPS", Goa: "GOI" };
 const AIR = { EK: "FL-EK", "6E": "FL-6E", AI: "FL-AI", IX: "FL-AI", SQ: "FL-SQ", TR: "FL-TR" };
-const photoOf = (i) => i.type === "flight" ? AIR[(i.flightNo || i.title).match(/\b(EK|6E|AI|IX|SQ|TR)\b/)?.[1]] || "FL-EK" : i.type === "transfer" ? "TR-VAN" : i.refId;
+const photoOf = (i) => i.type === "flight" ? AIR[(i.flightNo || i.title).match(/\b(EK|6E|AI|IX|SQ|TR)\b/)?.[1]] || "FL-EK" : i.refId;
 const Photo = ({ k, cls = "thumb", alt = "" }) => PHOTOS[k] ? <img className={cls} src={PHOTOS[k][0]} referrerPolicy="no-referrer" alt={alt} loading="lazy" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} /> : null;
+// Itinerary thumbnail. If the photo can't load, a tinted tile with the item's icon takes its place.
+function Thumb({ item }) {
+  const [gone, setGone] = useState(false); const k = photoOf(item); const img = useRef(null);
+  // An image can fail before React attaches onError, so check once on mount too.
+  useEffect(() => { setGone(!!img.current?.complete && img.current.naturalWidth === 0); }, [k]);
+  if (item.type === "transfer") return <Ride item={item} />;
+  if (gone || !PHOTOS[k]) return <span className="thumb blank" style={{ background: TONE[item.type]?.[1] }}><Icon k={item.type} size={26} /></span>;
+  return <img ref={img} className="thumb" src={PHOTOS[k][0]} referrerPolicy="no-referrer" alt="" loading="lazy" onError={() => setGone(true)} />;
+}
+// Airport transfers get a drawn car: a sedan or a van, whichever is booked, heading to the hotel or to the airport.
+const BODY = {
+  sedan: { d: "M12 61V51q0-5 6-6l14-2.500q8-11.500 17-11.500h17q8 0 15 10.500l13 2.500q9 2 9 9v8q0 2-2 2H14q-2 0-2-2z", glass: ["M37.500 42.500q5.500-7 11.500-7h7.500v7z", "M60 35.500h6q5.500 0 10 7H60z"], line: "M58.200 36v23" },
+  van: { d: "M11 61V34q0-8 8-8h53q6 0 10 5l9.500 12 9.500 2.500q5 1.500 5 7V61q0 2-2 2H13q-2 0-2-2z", glass: ["M17 31.500h15.500v11H17z", "M36 31.500h16v11H36z", "M55.500 31.500H71q3.500 0 5.500 2.700l6.300 8.300H55.500z"], line: "M53.800 32v27M34.200 32v27" },
+};
+function Ride({ item }) {
+  const back = /to airport/i.test(item.title) && !/airport to/i.test(item.title);
+  const b = BODY[/VAN/.test(item.refId) ? "van" : "sedan"];
+  const wheel = (x) => <g><circle cx={x} cy="63" r="9" fill="#242a38" /><circle cx={x} cy="63" r="4.500" fill="#e9edf4" /><circle cx={x} cy="63" r="1.600" fill="#8a93a6" /></g>;
+  return <svg className="thumb ride" viewBox="0 0 114 84" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="114" height="84" fill="#fff0e0" />
+    {back ? <g fill="#ffd3a3"><path d="M0 66V52h26V40h7v26z" /><path d="M24 33h11l-2 7h-7z" /><g transform="translate(82 3) rotate(55) scale(.85)"><path fill="#ffb266" d={PATHS.flight} /></g></g>
+      : <g fill="#ffd9b0"><path d="M4 66V30h15v36zM22 66V18h17v48zM78 66V24h14v42zM95 66V36h15v30z" /></g>}
+    <rect y="66" width="114" height="18" fill="#cfd6e2" /><path d="M6 76h14M32 76h14M58 76h14M84 76h14" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" />
+    <ellipse cx="58" cy="71.500" rx="48" ry="2.500" fill="#1b1f2a" opacity=".18" />
+    <path d={b.d} fill="#ff7a00" /><path d="M12 55h95v6q0 2-2 2H14q-2 0-2-2z" fill="#d95f00" />
+    {b.glass.map((g) => <path key={g} d={g} fill="#dff0ff" />)}<path d={b.line} stroke="#d95f00" strokeWidth="1.200" fill="none" />
+    <rect x="61.500" y="47" width="6" height="1.800" rx=".9" fill="#ffe2c4" /><path d="M99 48q5 1 6 5h-6z" fill="#fff6c9" /><rect x="11" y="48" width="4" height="5" rx="1.500" fill="#e5484d" />
+    {wheel(32)}{wheel(86)}
+  </svg>;
+}
 const destCode = (t) => t.destinationCode || CODE[t.destination];
 // A small drawn route map: origin pin, curved dashed path, plane, destination pin.
 function RouteMap({ from, to, late }) {
@@ -123,12 +153,12 @@ function Items({ items, showStatus, onCompare, onVoucher }) {
       {inOrder(items.filter((i) => i.day === d)).map((i, k) => (
         <div className={"item " + i.type} key={k} style={i.status === "Cancelled" ? { opacity: .5 } : null}>
           <Tile k={i.type} />
-          <div className="card2"><div className="body"><div className="t"><span className="time">{i.time}</span>{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
+          <div className="card2"><div className="body"><div className="t"><span className="time">{i.type === "hotel" ? `from ${i.time}` : i.time}</span>{i.title}{showStatus && i.status && <span className={"st " + i.status.split(" ")[0]}>{i.status}</span>}</div>
             <div className="d">{i.detail}{i.confirmation ? ` · Ref ${i.confirmation}` : ""}</div>
             {onCompare && (i.type === "hotel" || i.type === "flight") && <button className="link" onClick={() => onCompare(i.type)}>Compare {i.type === "hotel" ? "hotels" : "flights"}</button>}
             {onVoucher && i.confirmation && i.status !== "Cancelled" && <button className="link" onClick={() => onVoucher(i)}><Icon k="download" size={15} />Download voucher</button>}</div>
           <div className="c">{i.was !== undefined && i.was !== i.cost && <s className="mute" style={{ fontWeight: 400, marginRight: 6 }}>{inr(i.was)}</s>}{inr(i.cost)}</div>
-          <Photo k={photoOf(i)} /></div>
+          <Thumb item={i} /></div>
         </div>))}
     </div>));
 }
@@ -461,7 +491,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
               <div className="row"><b>{imp.title}</b><span className="st Missed">{imp.status}</span><span className="sp" /><span className="mute" style={{ fontSize: 13 }}>was {imp.was} → {imp.now}</span></div>
               {imp.replans && <div className="mute" style={{ fontSize: 13, marginTop: 4 }}>Each option's cost includes the knock-on fixes it causes. Picking one re-plans the day.</div>}
               {imp.options.map((o) => (
-                <div key={o.id} className={"opt " + (choices[imp.itemId] === o.id ? "on" : "")} onClick={() => pick(imp, o)}>
+                <div key={o.id} className={"opt pickable " + (choices[imp.itemId] === o.id ? "on" : "")} onClick={() => pick(imp, o)}>
                   <input type="radio" readOnly checked={choices[imp.itemId] === o.id} aria-label={o.label} />
                   <div>{o.label}{o.id === imp.options[0].id && <span className="pill" style={{ marginLeft: 6 }}>Minimum cost</span>}<br /><small>{o.channel} · {o.detail}</small></div>
                   <span className="cost">{imp.replans ? <>{o.cost ? inr(o.cost) : "No extra cost"}<br /><small className="mute" style={{ fontWeight: 400 }}>seat {inr(o.seatCost)} + fixes {inr(o.groundCost)}</small></> : o.cost ? inr(o.cost) : "No extra cost"}</span></div>))}
