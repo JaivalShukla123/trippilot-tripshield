@@ -241,5 +241,49 @@ check(mf && mf.options.every((o) => o.cost > 0) && ms.impacts.some((i) => i.type
 const msApplied = await applyPlan(sTrip, ms.event, {}, { useModel: false });
 check(msApplied.trip.items.find((i) => i.type === "flight").status === "Rebooked" && /missed/.test(msApplied.travellerMsg) && msApplied.total === ms.minCost, "Missed flight fix applies at the minimum cost");
 
+console.log("\n# Reading the traveller and sane limits");
+const today = new Date("2026-12-17T12:00:00Z");
+const pg = parseText("Goa from Pune 3 nights Dec 2 adults 60k", today);
+check(pg.adults === 2 && pg.startDate === "2026-12-24", "\"Dec 2 adults\" is December and 2 adults, not 2 December");
+check(parseText("Singapore 4 nights from Delhi, 2 adults 1 kid, May, 3L", today).startDate === "2027-05-12" && parseText("Dubai 10 lakh feb", today).startDate === "2027-02-12", "A bare month name is read as the travel month");
+check(parseText("may I go to bali for 4 nights", today).startDate === undefined, "\"may I\" is not read as May");
+check(parseText("Bali 3 nights from Kolkata for 2 in Jan", today).adults === 2 && parseText("trip for 5 nights", today).adults === undefined, "\"for 2\" is the party size, \"for 5 nights\" is not");
+const big = await runAgent({ message: "Dubai from Delhi for 25 people, 4 nights, 10 lakh, in feb", prefs: {}, itinerary: null, history: [] });
+check(!big.itinerary && big.prefs.adults === undefined && /up to 9 adults/.test(big.reply), "25 people is refused politely, not planned");
+const zero = await runAgent({ message: "Dubai from Delhi 0 nights 2 adults 1 lakh in feb", prefs: {}, itinerary: null, history: [] });
+check(!zero.itinerary && /1 to 30 nights/.test(zero.reply), "0 nights asks again instead of planning a 0-night trip");
+
+{
+  console.log("\n# Bug pass, 22 Dec 2026");
+  const { buildItinerary } = await import("../lib/planner.js");
+  const P = (m, prefs) => parseText(m, new Date("2026-12-22T10:00:00Z"), prefs);
+  check(P("Goa 31 feb").startDate === undefined && P("Goa on 2020-01-01").startDate === undefined, "Impossible and past dates are ignored");
+  check(P("jan 15th").startDate === "2027-01-15" && P("15 jan 2028").startDate === "2028-01-15" && P("12/02/2027").startDate === "2027-02-12" && P("tomorrow").startDate === "2026-12-23", "15th, explicit year, 12/02/2027 and tomorrow are read");
+  check(P("a week in bali").nights === 7 && P("six nights").nights === 6 && P("leaving in a week").nights === undefined, "A week and number words count as nights");
+  check(P("60k per person for 2 adults").budget === 120000 && P("60k per person", { adults: 2, children: 1 }).budget === 180000, "A per-person budget becomes the total");
+  check(!P("budget 80000").interests && !P("great weather, no kids").interests, "Naming a budget doesn't ask for budget hotels; 'great weather' isn't food");
+  const { parseChange } = await import("../lib/parse.js");
+  check(!parseChange("don't book yet").book && parseChange("book it").book && !parseChange("plan a trip to bali").pick, "'Don't book yet' doesn't book, 'plan a trip' doesn't pick option A");
+  const fresh = () => runAgent({ message: "Dubai from Mumbai, 5 nights in feb, 2 adults, 3 lakh", prefs: {}, itinerary: null, history: [] });
+  const say = (s0, message) => runAgent({ message, prefs: s0.prefs, itinerary: s0.itinerary, history: [] });
+  const hot = (s0) => s0.itinerary.items.find((i) => i.type === "hotel").refId;
+  const has = (s0, id) => s0.itinerary.items.some((i) => i.refId === id);
+  const f0 = await fresh();
+  const f1 = await say(f0, "make it cheaper"), f2 = await say(f1, "add the dhow cruise");
+  check(f1.itinerary.total < f0.itinerary.total && hot(f2) === hot(f1) && has(f2, "TO-DHW"), "After 'make it cheaper', adding a tour keeps the cheaper hotel");
+  const g2 = await say(await say(f0, "skip the desert safari"), "add the desert safari");
+  check(has(g2, "TO-SAF"), "A skipped tour can be added back");
+  const h1 = await say(f0, "not yet, let me change something");
+  check(h1.itinerary === f0.itinerary && h1.reply.length < 150, "'Not yet' keeps the plan and doesn't print it again");
+  const bigIt = buildItinerary({ origin: "BOM", destination: "DXB", startDate: "2027-02-10", nights: 3, adults: 9, children: 4, budget: 3000000 });
+  check(/^2 × /.test(bigIt.items.find((i) => i.type === "transfer").title) && bigIt.items.find((i) => i.type === "transfer").cost === 9200, "13 travellers get two vans, priced as two");
+  const { answerRules, cancelItem } = await import("../lib/trips.js");
+  const c0 = book(f0.itinerary, "T");
+  check(answerRules(c0, "cancel my hotel").action?.itemConfirmation === c0.items.find((i) => i.type === "hotel").confirmation && /Check-in from/.test(answerRules(c0, "what time is check in").answer), "'Cancel my hotel' finds it; asking the check-in time isn't a date change");
+  const noFl = cancelItem(c0, c0.items.find((i) => i.type === "flight").confirmation);
+  const { planEvent } = await import("../lib/shield.js");
+  check(!!planEvent(noFl, { kind: "delay", delayMins: 220 }).error && noFl.total < c0.total, "Trip Shield explains a trip with no flight instead of crashing; cancelling lowers the total");
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);
