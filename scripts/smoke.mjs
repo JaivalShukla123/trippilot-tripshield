@@ -303,6 +303,13 @@ console.log("\n# Submission pass, 24 Dec 2026");
   check(warm.action === "pick_destination" && !warm.prefs.destination, "'Somewhere warm' shows destination ideas even if the model guesses a place");
   globalThis.fetch = realFetch; console.error = realError;
   for (const [k, v] of [["NVIDIA_API_KEY", env.key], ["DEMO_MODE", env.mode]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  const { answer, backedByBooking } = await import("../lib/trips.js");
+  const { buildItinerary } = await import("../lib/planner.js");
+  const sg = book(buildItinerary({ origin: "MAA", destination: "SIN", startDate: "2027-05-12", nights: 4, adults: 2, children: 2, budget: 350000 }), "T");
+  const rides = sg.items.filter((i) => i.type === "transfer").map((i) => i.time);
+  const pick = await answer(sg, "What time is my pickup?"), back = await answer(sg, "When is my pickup back to the airport?");
+  check(!pick.usedModel && rides.every((x) => pick.answer.includes(x)) && back.answer.includes(rides[1]) && !back.answer.includes(`${rides[0]} on`), "Pickup times always come from the booking");
+  check(backedByBooking(`Pickup at ${rides[0]}.`, sg) && !backedByBooking("Pickup at 08:31.", sg) && !backedByBooking("Pickup at 8 am.", sg) && !backedByBooking("It cost ₹99.", sg), "An answer with a time or price that isn't in the booking is rejected");
   const { longDelayRule } = await import("../lib/shield.js");
   check(/DGCA/.test(longDelayRule({ from: "PNQ", to: "GOI" })) && !/DGCA/.test(longDelayRule({ from: "BOM", to: "DXB" })), "The DGCA long-delay rule is quoted for domestic flights only");
 }
