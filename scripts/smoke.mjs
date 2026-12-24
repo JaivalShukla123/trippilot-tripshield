@@ -286,5 +286,26 @@ check(!zero.itinerary && /1 to 30 nights/.test(zero.reply), "0 nights asks again
   check(!!planEvent(noFl, { kind: "delay", delayMins: 220 }).error && noFl.total < c0.total, "Trip Shield explains a trip with no flight instead of crashing; cancelling lowers the total");
 }
 
+console.log("\n# Submission pass, 24 Dec 2026");
+{
+  // A stand-in for the AI service, so these run the same with or without a key.
+  const env = { key: process.env.NVIDIA_API_KEY, mode: process.env.DEMO_MODE }, realFetch = globalThis.fetch, realError = console.error;
+  process.env.NVIDIA_API_KEY = "test"; delete process.env.DEMO_MODE; console.error = () => {};
+  const asked = [];
+  globalThis.fetch = async (_, o) => {
+    const { model } = JSON.parse(o.body); asked.push(model);
+    if (model === "retired-model") return new Response("gone", { status: 404 });
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ prefs: { origin: "DEL", destination: "DXB", adults: 2, budget: 200000 }, evidence: { destination: "somewhere warm" }, intent: "plan" }) } }] });
+  };
+  const { runAgent } = await import("../lib/agent.js");
+  const warm = await runAgent({ message: "Somewhere warm in May for a couple from Delhi, budget ₹2L", model: "retired-model" });
+  check(asked.length === 2 && warm.usedModel, "When the main model is gone, the next one answers");
+  check(warm.action === "pick_destination" && !warm.prefs.destination, "'Somewhere warm' shows destination ideas even if the model guesses a place");
+  globalThis.fetch = realFetch; console.error = realError;
+  for (const [k, v] of [["NVIDIA_API_KEY", env.key], ["DEMO_MODE", env.mode]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  const { longDelayRule } = await import("../lib/shield.js");
+  check(/DGCA/.test(longDelayRule({ from: "PNQ", to: "GOI" })) && !/DGCA/.test(longDelayRule({ from: "BOM", to: "DXB" })), "The DGCA long-delay rule is quoted for domestic flights only");
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

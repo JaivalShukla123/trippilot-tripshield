@@ -24,7 +24,7 @@ Live: https://trippilot-tripshield.vercel.app · New here? Start with [GUIDE.md]
 **Trip Shield (agent side)**
 - Dashboard of every trip with its status: on track, at risk, or fixed. "Load demo data" adds three sample trips.
 - Three kinds of disruption:
-  - **Flight delayed:** from 1 hour to 24 hours. Works out which pickups, hotel check-ins and tours the delay breaks. Past 6 hours the airline must offer another flight (DGCA rules), so earlier flights are offered too, each costed with its knock-on fixes.
+  - **Flight delayed:** from 1 hour to 24 hours. Works out which pickups, hotel check-ins and tours the delay breaks. Past 6 hours, earlier flights are offered too, assuming the airline allows a free move (DGCA rules cover this only for domestic flights with a day's notice), each costed with its knock-on fixes.
   - **Flight cancelled:** rebooks the next flight on the same route and re-plans the day around the new arrival.
   - **Traveller missed the flight:** the airline's next flight for its change fee, or a new seat on another airline, plus a free fix that stops the airline cancelling the return after a no-show.
   - **Tour cancelled by supplier:** offers a similar tour or a full refund.
@@ -36,7 +36,7 @@ Live: https://trippilot-tripshield.vercel.app · New here? Start with [GUIDE.md]
 ## What is real and what is simulated
 | Part | Status |
 |---|---|
-| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `nvidia/nemotron-3-ultra-550b-a55b`, falling back to `nvidia/nemotron-3.5-lightning-30b-a3b`; change them with `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODEL`). The model reads the whole conversation, so short answers like "for 2" or "both adults" work, and it must quote the traveller's words for every fact it extracts |
+| Understanding the traveller, follow-up questions, summaries, trip Q&A, traveller messages | NVIDIA NIM model (default `nvidia/nemotron-3.5-super-vl-120b-a12b`, falling back to `nvidia/nemotron-3.5-lightning-30b-a3b`; change them with `NVIDIA_MODEL` and `NVIDIA_FALLBACK_MODEL`). The model reads the whole conversation, so short answers like "for 2" or "both adults" work, and it must quote the traveller's words for every fact it extracts |
 | Itinerary building, budget fitting, destination ranking, pricing, fees and refunds | Real code (`lib/planner.js`, `lib/inspire.js`, `lib/modify.js`, `lib/trips.js`) |
 | Disruption impact and minimum-cost repair planning | Real code (`lib/shield.js`) |
 | Flights, hotels, transfers, tours, supplier rules | Sample TBO-style inventory (`lib/data.js`) |
@@ -45,11 +45,12 @@ Live: https://trippilot-tripshield.vercel.app · New here? Start with [GUIDE.md]
 The model only reads text and writes wording. Every price, total, fee, refund and policy comes from code and data. If the model is down, has no key or times out, the rules backup (`lib/parse.js`) takes over and the app keeps working.
 
 ## Run locally
+You need Node.js 20 or later. No database or paid account is needed.
 ```bash
 npm install
 cp .env.example .env.local      # add your NVIDIA key, or leave it empty for rules mode
 npm run dev                     # http://localhost:3000
-npm run smoke                   # end-to-end checks; exits non-zero on any failure
+npm run smoke                   # end-to-end checks (same as npm test); exits non-zero on any failure
 DEMO_MODE=scripted npm run smoke  # the same checks with the rules backup only
 ```
 

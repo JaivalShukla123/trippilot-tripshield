@@ -2,6 +2,7 @@ import { chat, MODEL } from "../../../lib/llm.js";
 import { runEval } from "../../../lib/evalcases.js";
 export const maxDuration = 60;
 // Reports whether the AI model is reachable. Never returns the key.
+// No fallback here, so a dead model shows as an error instead of a backup answering for it.
 // ?list=1 lists available chat models; ?model=<id> tests a specific one.
 export async function GET(req) {
   const url = new URL(req.url);
@@ -19,7 +20,7 @@ export async function GET(req) {
   if (!hasKey) return Response.json({ hasKey, model, ok: false, error: "NVIDIA_API_KEY not set" });
   const t0 = Date.now();
   try {
-    const out = await chat([{ role: "user", content: "Reply with the single word: ready" }], { maxTokens: 20, model });
+    const out = await chat([{ role: "user", content: "Reply with the single word: ready" }], { maxTokens: 20, model, fallback: false });
     return Response.json({ hasKey, model, ok: true, ms: Date.now() - t0, sample: out.slice(0, 20) });
   } catch (e) {
     return Response.json({ hasKey, model, ok: false, ms: Date.now() - t0, error: String(e.message).slice(0, 200) });
