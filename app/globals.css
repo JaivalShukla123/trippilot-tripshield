@@ -270,7 +270,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,.trow:focus-visibl
 .flaps b{font-size:20px;min-width:.85em}
 .imp .opt .cost{white-space:nowrap}
 .imp>.row .st{margin-left:0}
-.dest .pill{flex:none}
+.dest .pill{white-space:normal;border-radius:12px;min-width:0}
 @media(max-width:600px){
   .item:before{left:16px}
   .opt.pickable{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
