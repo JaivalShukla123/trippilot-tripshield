@@ -11,7 +11,7 @@ VoyageHack 4.0 (TBO) round 2 prototype for Team Winners. Problem statement: Virt
 - Bookings live in browser localStorage, and there is no database.
 
 ## Rules
-- The AI is NVIDIA NIM through `NVIDIA_API_KEY`, set in Vercel env vars only. Never commit a key. The default model is `nvidia/nemotron-3-ultra-550b-a55b`, with thinking off; if it fails or takes over 15s, `nvidia/nemotron-3.5-lightning-30b-a3b` answers, then the rules backup. NVIDIA retires models, so check `/api/health?list=1` and `/api/health` on the live site, and compare candidates with `/api/health?eval=1&model=<id>` (hard messages in `lib/evalcases.js`) before switching.
+- The AI is NVIDIA NIM through `NVIDIA_API_KEY`, set in Vercel env vars only. Never commit a key. The default model is `nvidia/nemotron-3.5-super-vl-120b-a12b`, with thinking off; if it fails or takes over 12s, `nvidia/nemotron-3.5-lightning-30b-a3b` answers, then the rules backup. NVIDIA retires models, so check `/api/health?list=1` and `/api/health` on the live site, and compare candidates with `/api/health?eval=1&model=<id>` (hard messages in `lib/evalcases.js`) before switching. Nemotron 3 Ultra stopped answering on 24 Dec 2026.
 - The model reads the conversation and must quote the traveller's words for each fact it extracts (`evidence`). Code keeps a fact only if a keyword or that quote backs it, within sane limits; the rules backup fills gaps.
 - Live site: https://trippilot-tripshield.vercel.app. Vercel auto-deploys `main`.
 - Vercel Hobby blocks deploys whose commit author isn't the repo owner. Commit as `JaivalShukla123 <353428237+JaivalShukla123@users.noreply.github.com>`.

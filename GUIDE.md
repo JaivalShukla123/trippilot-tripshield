@@ -30,16 +30,9 @@ One rule we held to: the AI never sets a price. It reads what the customer typed
 
 It only knows those four destinations and 11 departure cities. Groups can be up to 9 adults and 8 children, and trips 1 to 30 nights.
 
-The AI sometimes takes a few seconds. After 15 seconds it hands over to a smaller model and then to the rules backup, and the badge at the top of the chat tells you which one answered.
+The AI sometimes takes a few seconds. After 12 seconds it hands over to a smaller model and then to the rules backup, and the badge at the top of the chat tells you which one answered.
 
 Bookings stay in the browser you made them in, so a trip booked on your phone won't show up on your laptop.
-
-## What we'd love your take on
-
-1. Does this match how a TBO agent works day to day? What would they want on screen that isn't there?
-2. Are these the right disruptions for Trip Shield to handle? And should the agent approve every fix, or should small ones go through on their own?
-3. For the final pitch, what should we lead with: planning, changes after booking, or Trip Shield?
-4. Anything that confused you or broke. A screenshot and what you typed is plenty.
 
 Thanks,
 Team Winners

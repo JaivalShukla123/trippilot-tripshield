@@ -463,7 +463,7 @@ function Console({ trips, setTrips, go, sel, onBack }) {
         {plan && <>
           <p style={{ marginBottom: 0 }}><b>{plan.headline}. {plan.impacts.length} booking{plan.impacts.length === 1 ? "" : "s"} affected.</b> <span className="mute">The minimum-cost fix the supplier rules allow is picked for each. {plan.deadline}.</span></p>
           {plan.impacts.length === 0 && <div className="imp">Nothing breaks with this delay. The traveller just gets a heads-up.</div>}
-          {plan.event.kind === "delay" && plan.event.delayMins >= 360 && <div className="mute" style={{ fontSize: 13, marginTop: 6 }}>Over 6 hours, the airline must offer another flight or a refund (DGCA rules), so earlier flights are listed too.</div>}
+          {plan.event.kind === "delay" && plan.event.delayMins >= 360 && <div className="mute" style={{ fontSize: 13, marginTop: 6 }}>The delay is over 6 hours, so earlier flights are listed too.</div>}
           {plan.impacts.map((imp) => (
             <div className="imp risk pop" key={imp.itemId}>
               <div className="row"><b>{imp.title}</b><span className="st Missed">{imp.status}</span><span className="sp" /><span className="mute" style={{ fontSize: 13 }}>was {imp.was} → {imp.now}</span></div>
